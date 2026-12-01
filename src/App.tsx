@@ -19,7 +19,6 @@ import {
   BleSensor,
   BottomTab,
   Difficulty,
-  FocusState,
   GuidedWorkout,
   LoggedActivity,
   PrivacyLevel,
@@ -60,7 +59,15 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { DmScreen } from './screens/DmScreen';
 import { AnalyticsScreen } from './screens/AnalyticsScreen';
 import { GoalCardItem, GoalDetailScreen } from './components/StrengthSwipeDeck';
-import { clearAllPersistedState, usePersistedState } from './utils/storage';
+import { clearAllPersistedState } from './utils/storage';
+import {
+  KinetaProvider,
+  RecordingTimerProvider,
+  useActivities,
+  useRecordingTimer,
+  useRecordingTimerActions,
+  useUser,
+} from './store';
 
 const SCREEN_LABELS: Record<ScreenId, string> = {
   S1: 'S1 · Workout Home',
@@ -87,12 +94,286 @@ const SCREEN_LABELS: Record<ScreenId, string> = {
   ANALYTICS_SCREEN: 'Activity Analytics',
 };
 
-export default function App() {
+interface CreateActivityOptions {
+  sportId: string;
+  title: string;
+  description?: string;
+  elapsedS: number;
+  distanceKm?: number;
+  elevGainM?: number;
+  avgHr?: number;
+  calories?: number;
+  privacy?: PrivacyLevel;
+  hideStartEnd?: boolean;
+  hideStats?: boolean;
+  effort?: number;
+  tags?: string[];
+  pendingUpload?: boolean;
+  route?: RoutePreview;
+  exercises?: ActivityExercise[];
+  guidedWorkoutId?: string;
+}
+
+function createLoggedActivity(opts: CreateActivityOptions): LoggedActivity {
+  const now = Date.now();
+  const safeElapsed = Math.max(opts.elapsedS, 60);
+  return {
+    id: `act_${now}`,
+    uuid: `uuid-${now}`,
+    sportId: opts.sportId,
+    title: opts.title,
+    description: opts.description ?? '',
+    startedAt: new Date(now).toISOString(),
+    elapsedS: safeElapsed,
+    distanceKm: opts.distanceKm ?? 0,
+    elevGainM: opts.elevGainM ?? 0,
+    avgHr: opts.avgHr,
+    calories: opts.calories ?? Math.max(85, Math.round(safeElapsed * 0.16)),
+    privacy: opts.privacy ?? 'Followers',
+    hideStartEnd: opts.hideStartEnd ?? false,
+    hideStats: opts.hideStats ?? false,
+    effort: opts.effort ?? 7,
+    tags: opts.tags ?? ['Workout'],
+    photos: [],
+    pendingUpload: opts.pendingUpload,
+    route: opts.route,
+    exercises: opts.exercises,
+    guidedWorkoutId: opts.guidedWorkoutId,
+  };
+}
+
+interface PendingPlayerSession {
+  title: string;
+  sportId: string;
+  exercises: ActivityExercise[];
+  elapsedS: number;
+}
+
+const LiveRecordSlot: React.FC<{
+  sport: SportType;
+  guidedWorkout?: GuidedWorkout;
+  route?: RoutePreview;
+  sensors: BleSensor[];
+  onToggleSensor: (id: string) => void;
+  onPause: () => void;
+  onResume: () => void;
+  onFinish: () => void;
+  onDiscard: () => void;
+  controlsOpen: boolean;
+  onSetControlsOpen: (open: boolean) => void;
+  stateMode: ScreenStateMode;
+}> = (props) => {
+  const { elapsedS, distanceKm, elevGainM, isPaused } = useRecordingTimer();
+  return (
+    <LiveRecordScreen
+      {...props}
+      elapsedS={elapsedS}
+      distanceKm={distanceKm}
+      elevGainM={elevGainM}
+      isPaused={isPaused}
+    />
+  );
+};
+
+const SaveActivitySlot: React.FC<{
+  sport: SportType;
+  offline: boolean;
+  onSave: (payload: {
+    title: string;
+    description: string;
+    privacy: PrivacyLevel;
+    hideStartEnd: boolean;
+    hideStats: boolean;
+    effort: number;
+    tags: string[];
+  }) => void;
+  onDiscard: () => void;
+}> = (props) => {
+  const { elapsedS, distanceKm, elevGainM } = useRecordingTimer();
+  return (
+    <SaveActivityScreen
+      {...props}
+      elapsedS={elapsedS}
+      distanceKm={distanceKm}
+      elevGainM={elevGainM}
+    />
+  );
+};
+
+const PrototypeInspector: React.FC<{
+  screen: ScreenId;
+  sportSheetOpen: boolean;
+  focusSheetOpen: boolean;
+  controlsSheetOpen: boolean;
+  stateMode: ScreenStateMode;
+  offline: boolean;
+  under18: boolean;
+  onChangeStateMode: (m: ScreenStateMode) => void;
+  onToggleOffline: () => void;
+  onToggleUnder18: () => void;
+  onSimulateCrash: () => void;
+  onJumpToScreen: (sid: ScreenId) => void;
+}> = ({
+  screen,
+  sportSheetOpen,
+  focusSheetOpen,
+  controlsSheetOpen,
+  stateMode,
+  offline,
+  under18,
+  onChangeStateMode,
+  onToggleOffline,
+  onToggleUnder18,
+  onSimulateCrash,
+  onJumpToScreen,
+}) => {
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const { isPaused } = useRecordingTimer();
+
+  const currentInspectorKey: ScreenId = sportSheetOpen
+    ? 'S2'
+    : focusSheetOpen
+    ? 'S10'
+    : controlsSheetOpen
+    ? 'S5'
+    : screen === 'S4' && isPaused
+    ? 'S6'
+    : screen;
+
+  return (
+    <div className="flex flex-col items-start">
+      <button
+        onClick={() => setInspectorOpen(!inspectorOpen)}
+        className="px-3.5 py-2 rounded-full bg-[#16171B] border border-[#2A2B31] shadow-sm text-[12px] font-bold text-[#ECE7DF] flex items-center gap-2 hover:bg-[#1F2025] cursor-pointer"
+      >
+        <Sliders className="w-3.5 h-3.5 text-[#F0A31A]" />
+        <span>{SCREEN_LABELS[currentInspectorKey]}</span>
+        {inspectorOpen ? (
+          <ChevronLeft className="w-3.5 h-3.5 text-[#A39D93]" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 text-[#A39D93]" />
+        )}
+      </button>
+
+      {inspectorOpen && (
+        <aside className="mt-2.5 w-full max-w-[390px] lg:w-[320px] bg-[#16171B] rounded-3xl border border-[#2A2B31] p-4 shadow-sm space-y-3.5">
+          <div className="space-y-1.5">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#A39D93]">
+              Screen State Override
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(['normal', 'empty', 'loading', 'error'] as ScreenStateMode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => onChangeStateMode(m)}
+                  className={`py-1.5 rounded-lg text-[11px] font-bold capitalize border ${
+                    stateMode === m
+                      ? 'bg-[#2A2B31] text-[#ECE7DF] border-[#0D0E10]'
+                      : 'bg-[#1F2025] text-[#A39D93] border-[#2A2B31]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#A39D93]">
+              System Scenarios
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={onToggleOffline}
+                className={`py-2 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 ${
+                  offline
+                    ? 'bg-[#F0A31A]/12 border-[#F0A31A]/35 text-[#FFD98A]'
+                    : 'bg-[#1F2025] border-[#2A2B31] text-[#A39D93]'
+                }`}
+              >
+                <WifiOff className="w-3.5 h-3.5" />
+                {offline ? 'Offline: ON' : 'Offline: OFF'}
+              </button>
+              <button
+                onClick={onToggleUnder18}
+                className={`py-2 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 ${
+                  under18
+                    ? 'bg-[#8AA0BD]/12 border-[#8AA0BD]/40 text-[#8AA0BD]'
+                    : 'bg-[#1F2025] border-[#2A2B31] text-[#A39D93]'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5" />
+                {under18 ? 'Under-18: ON' : 'Under-18: OFF'}
+              </button>
+            </div>
+            <button
+              onClick={onSimulateCrash}
+              className="w-full py-2 rounded-xl bg-[#1F2025] hover:bg-[#2A2B31] border border-[#2A2B31] text-[11.5px] font-bold text-[#ECE7DF]"
+            >
+              Simulate Crash Recovery (Flow D)
+            </button>
+            <button
+              onClick={() => {
+                clearAllPersistedState();
+                window.location.reload();
+              }}
+              className="w-full py-2 rounded-xl bg-[#16171B] hover:bg-[#1F2025] border border-[#2A2B31] text-[11.5px] font-bold text-[#A39D93] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Demo Data
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#A39D93]">
+              Jump to Screen (S1–S13)
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
+              {(
+                [
+                  'S1',
+                  'S2',
+                  'S3',
+                  'S4',
+                  'S5',
+                  'S6',
+                  'S7',
+                  'S8',
+                  'S9',
+                  'S10',
+                  'S11',
+                  'S12',
+                  'S13',
+                ] as ScreenId[]
+              ).map((sid) => {
+                const active = currentInspectorKey === sid;
+                return (
+                  <button
+                    key={sid}
+                    onClick={() => onJumpToScreen(sid)}
+                    className={`px-2.5 py-1.5 rounded-xl text-left text-[11px] font-semibold border transition-colors truncate ${
+                      active
+                        ? 'bg-[#F0A31A]/10 border-[#F0A31A] text-[#F0A31A] font-bold'
+                        : 'bg-[#1F2025] border-[#2A2B31] text-[#ECE7DF] hover:bg-[#2A2B31]'
+                    }`}
+                  >
+                    {SCREEN_LABELS[sid]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+};
+
+function AppShell() {
   const [bottomTab, setBottomTab] = useState<BottomTab>('Home');
   const [screen, setScreen] = useState<ScreenId>('HOME_TAB');
   const [history, setHistory] = useState<ScreenId[]>([]);
   const [stateMode, setStateMode] = useState<ScreenStateMode>('normal');
-  const [inspectorOpen, setInspectorOpen] = useState(false);
 
   // Modals / Sheets
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
@@ -100,41 +381,43 @@ export default function App() {
   const [controlsSheetOpen, setControlsSheetOpen] = useState(false);
   const [crashModalOpen, setCrashModalOpen] = useState(false);
 
-  // Domain State
-  const [selectedSport, setSelectedSport] = usePersistedState<SportType>('selected_sport', SPORTS[0]);
-  const [focus, setFocus] = usePersistedState<FocusState>('focus_state', {
-    category: 'build_fitness',
-    details: 'Half marathon in March, 4 runs/week + 2 strength',
-    targetDate: '2027-03-15',
-  });
-  const [workouts, setWorkouts] = usePersistedState<GuidedWorkout[]>('guided_workouts', GUIDED_WORKOUTS);
+  // Store-backed Domain & Scenario State
+  const { offline, under18, setOffline, setUnder18 } = useUser();
+  const {
+    activities,
+    selectedSport,
+    focus,
+    workouts,
+    goalProgress,
+    weightUnit,
+    setActivities,
+    addActivity,
+    updateActivity,
+    setSelectedSport,
+    setFocus,
+    setWorkouts,
+    setGoalProgress,
+    setWeightUnit,
+  } = useActivities();
+
+  const timerActions = useRecordingTimerActions();
+
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'All'>('All');
   const [activeWorkoutDetail, setActiveWorkoutDetail] = useState<GuidedWorkout>(GUIDED_WORKOUTS[0]);
   const [guidedSessionWorkout, setGuidedSessionWorkout] = useState<GuidedWorkout | undefined>(undefined);
   const [selectedRoute, setSelectedRoute] = useState<RoutePreview | undefined>(undefined);
-
-  // Live Recording State
-  const [isRecording, setIsRecording] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [recordingOrigin, setRecordingOrigin] = useState<'quick' | 'player'>('quick');
-  const [elapsedS, setElapsedS] = useState(0);
-  const [distanceKm, setDistanceKm] = useState(0);
-  const [elevGainM, setElevGainM] = useState(0);
   const [sensors, setSensors] = useState<BleSensor[]>(MOCK_SENSORS);
 
-  // Activities & Strength
-  const [activities, setActivities] = usePersistedState<LoggedActivity[]>('logged_activities', INITIAL_ACTIVITIES);
-  const [activeActivityId, setActiveActivityId] = useState<string>(INITIAL_ACTIVITIES[0].id);
+  // Recording / Strength Drafts (no phantom LoggedActivity created until saved)
+  const [recordingOrigin, setRecordingOrigin] = useState<'quick' | 'player'>('quick');
+  const [activeActivityId, setActiveActivityId] = useState<string>(
+    activities[0]?.id ?? INITIAL_ACTIVITIES[0].id
+  );
   const [selectedGoalCard, setSelectedGoalCard] = useState<GoalCardItem | null>(null);
-  const [goalProgress, setGoalProgress] = usePersistedState<
-    Record<string, { exIdx: number; setIdx: number; totalElapsedS: number; pct: number }>
-  >('goal_progress', {});
   const [resumeGoalSession, setResumeGoalSession] = useState(false);
-  const [weightUnit, setWeightUnit] = usePersistedState<'kg' | 'lb'>('weight_unit', 'kg');
+  const [pendingPlayerSession, setPendingPlayerSession] = useState<PendingPlayerSession | null>(null);
+  const [pendingStrengthDraft, setPendingStrengthDraft] = useState<LoggedActivity | null>(null);
 
-  // Scenario Toggles
-  const [offline, setOffline] = usePersistedState<boolean>('scenario_offline', false);
-  const [under18, setUnder18] = usePersistedState<boolean>('scenario_under18', false);
   const [recoverableDiscard, setRecoverableDiscard] = useState<{
     sport: SportType;
     elapsedS: number;
@@ -167,7 +450,7 @@ export default function App() {
     setScreen(target);
   };
 
-  // Live Wall Clock
+  // Live Wall Clock (updates every 10s, separate from 1s recording timer)
   const [clockStr, setClockStr] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   );
@@ -178,38 +461,42 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Live Timer Tick
-  useEffect(() => {
-    if (!isRecording || isPaused) return;
-    const id = window.setInterval(() => {
-      setElapsedS((s) => s + 1);
-      if (selectedSport.isGps) {
-        setDistanceKm((d) => +(d + 0.0033).toFixed(4));
-        setElevGainM((e) => (Math.random() > 0.72 ? e + 1 : e));
-      }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isRecording, isPaused, selectedSport.isGps]);
-
   // Sync offline pending activities when back online
   useEffect(() => {
     if (!offline) {
-      setActivities((prev) => prev.map((a) => ({ ...a, pendingUpload: false })));
+      setActivities((prev) =>
+        prev.some((a) => a.pendingUpload)
+          ? prev.map((a) => ({ ...a, pendingUpload: false }))
+          : prev
+      );
     }
-  }, [offline]);
+  }, [offline, setActivities]);
 
   const activeActivity =
-    activities.find((a) => a.id === activeActivityId) ?? activities[0];
+    activities.find((a) => a.id === activeActivityId) ??
+    activities[0] ??
+    INITIAL_ACTIVITIES[0];
+
+  const playerPreviewActivity: LoggedActivity = pendingPlayerSession
+    ? createLoggedActivity({
+        sportId: pendingPlayerSession.sportId,
+        title: pendingPlayerSession.title,
+        elapsedS: pendingPlayerSession.elapsedS || 2700,
+        calories: 310,
+        exercises: pendingPlayerSession.exercises,
+      })
+    : activeActivity;
 
   const startLiveRecording = (guided?: GuidedWorkout) => {
     setRecordingOrigin('quick');
     setGuidedSessionWorkout(guided);
     if (guided?.route) setSelectedRoute(guided.route);
-    setElapsedS(guided ? 12 : 0);
-    setDistanceKm(guided && selectedSport.isGps ? 0.04 : 0);
-    setElevGainM(0);
-    setIsPaused(false);
-    setIsRecording(true);
+    timerActions.startTimer({
+      isGps: selectedSport.isGps,
+      initialElapsedS: guided ? 12 : 0,
+      initialDistanceKm: guided && selectedSport.isGps ? 0.04 : 0,
+      paused: false,
+    });
     setControlsSheetOpen(false);
     navigateTo('S4');
   };
@@ -223,75 +510,75 @@ export default function App() {
     effort: number;
     tags: string[];
   }) => {
-    const newId = `act_${Date.now()}`;
-    const newAct: LoggedActivity = {
-      id: newId,
-      uuid: `uuid-${Date.now()}`,
-      sportId: selectedSport.id,
-      title: payload.title || `${selectedSport.name} Session`,
+    const snap = timerActions.getSnapshot();
+    const isPlayer =
+      recordingOrigin === 'player' &&
+      pendingPlayerSession !== null &&
+      pendingPlayerSession.exercises.length > 0;
+
+    const newAct = createLoggedActivity({
+      sportId: isPlayer ? pendingPlayerSession.sportId : selectedSport.id,
+      title:
+        payload.title ||
+        (isPlayer ? pendingPlayerSession.title : `${selectedSport.name} Session`),
       description: payload.description,
-      startedAt: 'Just now',
-      elapsedS: Math.max(elapsedS, 60),
-      distanceKm: selectedSport.isGps ? Math.max(distanceKm, 1.2) : 0,
-      elevGainM: selectedSport.isGps ? elevGainM : 0,
+      elapsedS: isPlayer ? Math.max(pendingPlayerSession.elapsedS, 60) : snap.elapsedS,
+      distanceKm: !isPlayer && selectedSport.isGps ? Math.max(snap.distanceKm, 1.2) : 0,
+      elevGainM: !isPlayer && selectedSport.isGps ? snap.elevGainM : 0,
       avgHr: sensors.some((s) => s.connected) ? 151 : undefined,
-      calories: Math.max(85, Math.round(elapsedS * 0.16)),
       privacy: payload.privacy,
       hideStartEnd: payload.hideStartEnd,
       hideStats: payload.hideStats,
       effort: payload.effort,
       tags: payload.tags,
-      photos: [],
       pendingUpload: offline,
-      route: selectedSport.isGps ? selectedRoute ?? ROUTES[0] : undefined,
-      exercises: selectedSport.isStrength ? [] : undefined,
+      route: !isPlayer && selectedSport.isGps ? selectedRoute ?? ROUTES[0] : undefined,
+      exercises: isPlayer
+        ? pendingPlayerSession.exercises
+        : selectedSport.isStrength
+        ? []
+        : undefined,
       guidedWorkoutId: guidedSessionWorkout?.id,
-    };
+    });
 
-    setActivities((prev) => [newAct, ...prev]);
-    setActiveActivityId(newId);
-    setIsRecording(false);
-    setIsPaused(false);
+    timerActions.stopTimer();
     setGuidedSessionWorkout(undefined);
-    setHistory(['S1']); // Back from detail returns to Workout home cleanly
 
-    if (recordingOrigin === 'player' && activeActivity?.exercises && activeActivity.exercises.length > 0) {
-      // Coming from WorkoutPlayer: update the player's activity metadata without duplicating
-      setActivities((prev) =>
-        prev
-          .map((a) =>
-            a.id === activeActivity.id
-              ? {
-                  ...a,
-                  title: payload.title || a.title,
-                  description: payload.description,
-                  privacy: payload.privacy,
-                  hideStartEnd: payload.hideStartEnd,
-                  hideStats: payload.hideStats,
-                  effort: payload.effort,
-                  tags: payload.tags,
-                  pendingUpload: offline,
-                }
-              : a
-          )
-          .filter((a) => a.id !== newId)
-      );
-      setActiveActivityId(activeActivity.id);
+    if (isPlayer) {
+      addActivity(newAct);
+      setActiveActivityId(newAct.id);
+      setPendingPlayerSession(null);
       setRecordingOrigin('quick');
+      setHistory(['S1']);
       setScreen('SAVED_SCREEN');
-    } else if (selectedSport.isStrength) {
+      return;
+    }
+
+    if (selectedSport.isStrength) {
+      // Defer committing to `activities` until exercises are saved on S11 (prevents 0-exercise phantom activity on cancel)
+      setPendingStrengthDraft(newAct);
       setHistory(['S1', 'S7']);
       setScreen('S11');
-    } else {
-      setScreen('SAVED_SCREEN');
+      return;
     }
+
+    addActivity(newAct);
+    setActiveActivityId(newAct.id);
+    setHistory(['S1']);
+    setScreen('SAVED_SCREEN');
   };
 
   const handleDiscardSession = () => {
-    setRecoverableDiscard({ sport: selectedSport, elapsedS, distanceKm });
-    setIsRecording(false);
-    setIsPaused(false);
+    const snap = timerActions.getSnapshot();
+    setRecoverableDiscard({
+      sport: selectedSport,
+      elapsedS: snap.elapsedS,
+      distanceKm: snap.distanceKm,
+    });
+    timerActions.stopTimer();
     setGuidedSessionWorkout(undefined);
+    setPendingPlayerSession(null);
+    setPendingStrengthDraft(null);
     switchRootTab('Workout', 'S1');
   };
 
@@ -312,34 +599,54 @@ export default function App() {
       return;
     }
     if (target === 'S4') {
-      setIsPaused(false);
-      setIsRecording(true);
-      if (elapsedS === 0) setElapsedS(184);
-      if (distanceKm === 0 && selectedSport.isGps) setDistanceKm(0.62);
+      const snap = timerActions.getSnapshot();
+      timerActions.startTimer({
+        isGps: selectedSport.isGps,
+        initialElapsedS: snap.elapsedS === 0 ? 184 : snap.elapsedS,
+        initialDistanceKm:
+          snap.distanceKm === 0 && selectedSport.isGps ? 0.62 : snap.distanceKm,
+        paused: false,
+      });
       navigateTo('S4');
       return;
     }
     if (target === 'S5') {
-      setIsPaused(false);
-      setIsRecording(true);
+      const snap = timerActions.getSnapshot();
+      timerActions.startTimer({
+        isGps: selectedSport.isGps,
+        initialElapsedS: snap.elapsedS,
+        initialDistanceKm: snap.distanceKm,
+        paused: false,
+      });
       navigateTo('S4');
       setControlsSheetOpen(true);
       return;
     }
     if (target === 'S6') {
-      setIsRecording(true);
-      setIsPaused(true);
-      if (elapsedS === 0) setElapsedS(425);
+      const snap = timerActions.getSnapshot();
+      timerActions.startTimer({
+        isGps: selectedSport.isGps,
+        initialElapsedS: snap.elapsedS === 0 ? 425 : snap.elapsedS,
+        initialDistanceKm: snap.distanceKm,
+        paused: true,
+      });
       navigateTo('S4');
       return;
     }
     if (target === 'S7') {
-      if (elapsedS === 0) setElapsedS(1420);
-      if (distanceKm === 0 && selectedSport.isGps) setDistanceKm(4.65);
+      const snap = timerActions.getSnapshot();
+      if (snap.elapsedS === 0) {
+        timerActions.seedElapsed(
+          1420,
+          snap.distanceKm === 0 && selectedSport.isGps ? 4.65 : snap.distanceKm,
+          selectedSport.isGps
+        );
+      }
       navigateTo('S7');
       return;
     }
     if (target === 'S11' || target === 'S12' || target === 'S13') {
+      setPendingStrengthDraft(null);
       setActiveActivityId('act_strength_demo');
     }
     if (target === 'HOME_TAB') switchRootTab('Home', 'HOME_TAB');
@@ -359,15 +666,7 @@ export default function App() {
     screen === 'COMMUNITY_TAB' ||
     screen === 'YOU_TAB';
 
-  const currentInspectorKey: ScreenId = sportSheetOpen
-    ? 'S2'
-    : focusSheetOpen
-    ? 'S10'
-    : controlsSheetOpen
-    ? 'S5'
-    : screen === 'S4' && isPaused
-    ? 'S6'
-    : screen;
+  const s11Activity = pendingStrengthDraft ?? (pendingPlayerSession ? playerPreviewActivity : activeActivity);
 
   return (
     <div className="min-h-screen w-full bg-[#0D0E10] flex flex-col lg:flex-row items-center justify-center gap-5 p-3 sm:p-6">
@@ -412,11 +711,13 @@ export default function App() {
                 <button
                   onClick={() => {
                     setSelectedSport(recoverableDiscard.sport);
-                    setElapsedS(recoverableDiscard.elapsedS);
-                    setDistanceKm(recoverableDiscard.distanceKm);
+                    timerActions.restoreTimer({
+                      isGps: recoverableDiscard.sport.isGps,
+                      elapsedS: recoverableDiscard.elapsedS,
+                      distanceKm: recoverableDiscard.distanceKm,
+                      paused: true,
+                    });
                     setRecoverableDiscard(null);
-                    setIsPaused(true);
-                    setIsRecording(true);
                     navigateTo('S4');
                   }}
                   className="font-bold text-[#F0A31A] cursor-pointer"
@@ -550,12 +851,8 @@ export default function App() {
           )}
 
           {screen === 'S4' && (
-            <LiveRecordScreen
+            <LiveRecordSlot
               sport={selectedSport}
-              elapsedS={elapsedS}
-              distanceKm={distanceKm}
-              elevGainM={elevGainM}
-              isPaused={isPaused}
               guidedWorkout={guidedSessionWorkout}
               route={selectedRoute}
               sensors={sensors}
@@ -566,8 +863,8 @@ export default function App() {
                   )
                 )
               }
-              onPause={() => setIsPaused(true)}
-              onResume={() => setIsPaused(false)}
+              onPause={timerActions.pauseTimer}
+              onResume={timerActions.resumeTimer}
               onFinish={() => navigateTo('S7')}
               onDiscard={handleDiscardSession}
               controlsOpen={controlsSheetOpen}
@@ -577,11 +874,8 @@ export default function App() {
           )}
 
           {screen === 'S7' && (
-            <SaveActivityScreen
+            <SaveActivitySlot
               sport={selectedSport}
-              elapsedS={elapsedS}
-              distanceKm={distanceKm}
-              elevGainM={elevGainM}
               offline={offline}
               onSave={handleSaveActivity}
               onDiscard={handleDiscardSession}
@@ -604,29 +898,13 @@ export default function App() {
               savedProgress={goalProgress[selectedGoalCard.id]}
               onBack={() => goBack('S1')}
               onStartStrengthSession={(title, exercises, resume) => {
-                setResumeGoalSession(!!resume);
-                const newId = `act_str_${Date.now()}`;
-                const newAct: LoggedActivity = {
-                  id: newId,
-                  uuid: `uuid-${Date.now()}`,
-                  sportId: 'weight_training',
+                setResumeGoalSession(Boolean(resume));
+                setPendingPlayerSession({
                   title,
-                  description: '',
-                  startedAt: 'Just now',
-                  elapsedS: 2700,
-                  distanceKm: 0,
-                  elevGainM: 0,
-                  calories: 310,
-                  privacy: 'Followers',
-                  hideStartEnd: false,
-                  hideStats: false,
-                  effort: 7,
-                  tags: ['Workout'],
-                  photos: [],
+                  sportId: 'weight_training',
                   exercises,
-                };
-                setActivities((prev) => [newAct, ...prev]);
-                setActiveActivityId(newId);
+                  elapsedS: 0,
+                });
                 navigateTo('WORKOUT_PLAYER');
               }}
               onRestartStrengthSession={(title, exercises) => {
@@ -636,53 +914,21 @@ export default function App() {
                   return next;
                 });
                 setResumeGoalSession(false);
-                const newId = `act_str_${Date.now()}`;
-                const newAct: LoggedActivity = {
-                  id: newId,
-                  uuid: `uuid-${Date.now()}`,
-                  sportId: 'weight_training',
+                setPendingPlayerSession({
                   title,
-                  description: '',
-                  startedAt: 'Just now',
-                  elapsedS: 2700,
-                  distanceKm: 0,
-                  elevGainM: 0,
-                  calories: 310,
-                  privacy: 'Followers',
-                  hideStartEnd: false,
-                  hideStats: false,
-                  effort: 7,
-                  tags: ['Workout'],
-                  photos: [],
+                  sportId: 'weight_training',
                   exercises,
-                };
-                setActivities((prev) => [newAct, ...prev]);
-                setActiveActivityId(newId);
+                  elapsedS: 0,
+                });
                 navigateTo('WORKOUT_PLAYER');
               }}
               onEditGoalExercises={(title, exercises) => {
-                const newId = `act_str_${Date.now()}`;
-                const newAct: LoggedActivity = {
-                  id: newId,
-                  uuid: `uuid-${Date.now()}`,
-                  sportId: 'weight_training',
+                setPendingPlayerSession({
                   title,
-                  description: '',
-                  startedAt: 'Just now',
-                  elapsedS: 2700,
-                  distanceKm: 0,
-                  elevGainM: 0,
-                  calories: 310,
-                  privacy: 'Followers',
-                  hideStartEnd: false,
-                  hideStats: false,
-                  effort: 7,
-                  tags: ['Workout'],
-                  photos: [],
+                  sportId: 'weight_training',
                   exercises,
-                };
-                setActivities((prev) => [newAct, ...prev]);
-                setActiveActivityId(newId);
+                  elapsedS: 0,
+                });
                 navigateTo('S11');
               }}
             />
@@ -690,7 +936,7 @@ export default function App() {
 
           {screen === 'WORKOUT_PLAYER' && (
             <WorkoutPlayerScreen
-              activity={activeActivity}
+              activity={playerPreviewActivity}
               initialProgress={
                 resumeGoalSession && selectedGoalCard
                   ? goalProgress[selectedGoalCard.id]
@@ -703,6 +949,7 @@ export default function App() {
                     [selectedGoalCard.id]: progress,
                   }));
                 }
+                setPendingPlayerSession(null);
                 goBack('S1');
               }}
               onEdit={() => navigateTo('S11')}
@@ -714,18 +961,22 @@ export default function App() {
                     return next;
                   });
                 }
-                setActivities((prev) =>
-                  prev.map((a) =>
-                    a.id === activeActivity.id
-                      ? { ...a, elapsedS: Math.max(1, elapsedSeconds) }
-                      : a
-                  )
+                const safeSecs = Math.max(1, elapsedSeconds);
+                setPendingPlayerSession((prev) =>
+                  prev
+                    ? { ...prev, elapsedS: safeSecs }
+                    : {
+                        title: activeActivity.title,
+                        sportId: activeActivity.sportId,
+                        exercises: activeActivity.exercises ?? [],
+                        elapsedS: safeSecs,
+                      }
                 );
-                setSelectedSport(SPORTS.find((s) => s.id === activeActivity.sportId) ?? SPORTS[1]);
+                setSelectedSport(
+                  SPORTS.find((s) => s.id === playerPreviewActivity.sportId) ?? SPORTS[1]
+                );
                 setRecordingOrigin('player');
-                setElapsedS(Math.max(1, elapsedSeconds));
-                setDistanceKm(0);
-                setElevGainM(0);
+                timerActions.seedElapsed(safeSecs, 0, false);
                 navigateTo('S7');
               }}
               onDiscard={handleDiscardSession}
@@ -734,24 +985,45 @@ export default function App() {
 
           {screen === 'S11' && (
             <StrengthLogScreen
-              activity={activeActivity}
+              activity={s11Activity}
               unit={weightUnit}
               onToggleUnit={() =>
                 setWeightUnit((u) => (u === 'kg' ? 'lb' : 'kg'))
               }
               onSaveExercises={(exercises: ActivityExercise[]) => {
-                setActivities((prev) =>
-                  prev.map((a) =>
-                    a.id === activeActivity.id ? { ...a, exercises } : a
-                  )
-                );
+                if (pendingStrengthDraft) {
+                  if (exercises.length > 0) {
+                    const finalized: LoggedActivity = { ...pendingStrengthDraft, exercises };
+                    addActivity(finalized);
+                    setActiveActivityId(finalized.id);
+                    setPendingStrengthDraft(null);
+                    setScreen('SAVED_SCREEN');
+                  } else {
+                    setPendingStrengthDraft(null);
+                    switchRootTab('Workout', 'S1');
+                  }
+                  return;
+                }
+                if (pendingPlayerSession) {
+                  setPendingPlayerSession({ ...pendingPlayerSession, exercises });
+                  goBack('WORKOUT_PLAYER');
+                  return;
+                }
+                updateActivity(activeActivity.id, { exercises });
                 if (history[history.length - 1] === 'S7') {
                   setScreen('SAVED_SCREEN');
                 } else {
                   goBack('S12');
                 }
               }}
-              onBack={() => goBack('S12')}
+              onBack={() => {
+                if (pendingStrengthDraft) {
+                  setPendingStrengthDraft(null);
+                  switchRootTab('Workout', 'S1');
+                  return;
+                }
+                goBack('S12');
+              }}
               stateMode={stateMode}
             />
           )}
@@ -819,8 +1091,7 @@ export default function App() {
                     onClick={() => {
                       setCrashModalOpen(false);
                       setSelectedSport(SPORTS[0]);
-                      setElapsedS(1458);
-                      setDistanceKm(4.32);
+                      timerActions.seedElapsed(1458, 4.32, true);
                       navigateTo('S7');
                     }}
                     className="flex-1 py-2.5 rounded-xl bg-[#1F2025] border border-[#2A2B31] text-[13px] font-bold text-[#ECE7DF]"
@@ -831,10 +1102,12 @@ export default function App() {
                     onClick={() => {
                       setCrashModalOpen(false);
                       setSelectedSport(SPORTS[0]);
-                      setElapsedS(1458);
-                      setDistanceKm(4.32);
-                      setIsPaused(false);
-                      setIsRecording(true);
+                      timerActions.startTimer({
+                        isGps: true,
+                        initialElapsedS: 1458,
+                        initialDistanceKm: 4.32,
+                        paused: false,
+                      });
                       navigateTo('S4');
                     }}
                     className="flex-1 py-2.5 rounded-xl bg-[#F0A31A] text-[#0D0E10] text-[13px] font-bold"
@@ -879,131 +1152,30 @@ export default function App() {
       </div>
 
       {/* COMPACT COLLAPSIBLE PROTOTYPE INSPECTOR */}
-      <div className="flex flex-col items-start">
-        <button
-          onClick={() => setInspectorOpen(!inspectorOpen)}
-          className="px-3.5 py-2 rounded-full bg-[#16171B] border border-[#2A2B31] shadow-sm text-[12px] font-bold text-[#ECE7DF] flex items-center gap-2 hover:bg-[#1F2025] cursor-pointer"
-        >
-          <Sliders className="w-3.5 h-3.5 text-[#F0A31A]" />
-          <span>{SCREEN_LABELS[currentInspectorKey]}</span>
-          {inspectorOpen ? (
-            <ChevronLeft className="w-3.5 h-3.5 text-[#A39D93]" />
-          ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-[#A39D93]" />
-          )}
-        </button>
-
-        {inspectorOpen && (
-          <aside className="mt-2.5 w-full max-w-[390px] lg:w-[320px] bg-[#16171B] rounded-3xl border border-[#2A2B31] p-4 shadow-sm space-y-3.5">
-            <div className="space-y-1.5">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#A39D93]">
-                Screen State Override
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(['normal', 'empty', 'loading', 'error'] as ScreenStateMode[]).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setStateMode(m)}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold capitalize border ${
-                      stateMode === m
-                        ? 'bg-[#2A2B31] text-[#ECE7DF] border-[#0D0E10]'
-                        : 'bg-[#1F2025] text-[#A39D93] border-[#2A2B31]'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#A39D93]">
-                System Scenarios
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  onClick={() => setOffline(!offline)}
-                  className={`py-2 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 ${
-                    offline
-                      ? 'bg-[#F0A31A]/12 border-[#F0A31A]/35 text-[#FFD98A]'
-                      : 'bg-[#1F2025] border-[#2A2B31] text-[#A39D93]'
-                  }`}
-                >
-                  <WifiOff className="w-3.5 h-3.5" />
-                  {offline ? 'Offline: ON' : 'Offline: OFF'}
-                </button>
-                <button
-                  onClick={() => setUnder18(!under18)}
-                  className={`py-2 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 ${
-                    under18
-                      ? 'bg-[#8AA0BD]/12 border-[#8AA0BD]/40 text-[#8AA0BD]'
-                      : 'bg-[#1F2025] border-[#2A2B31] text-[#A39D93]'
-                  }`}
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                  {under18 ? 'Under-18: ON' : 'Under-18: OFF'}
-                </button>
-              </div>
-              <button
-                onClick={() => setCrashModalOpen(true)}
-                className="w-full py-2 rounded-xl bg-[#1F2025] hover:bg-[#2A2B31] border border-[#2A2B31] text-[11.5px] font-bold text-[#ECE7DF]"
-              >
-                Simulate Crash Recovery (Flow D)
-              </button>
-              <button
-                onClick={() => {
-                  clearAllPersistedState();
-                  window.location.reload();
-                }}
-                className="w-full py-2 rounded-xl bg-[#16171B] hover:bg-[#1F2025] border border-[#2A2B31] text-[11.5px] font-bold text-[#A39D93] flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Demo Data
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#A39D93]">
-                Jump to Screen (S1–S13)
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
-                {(
-                  [
-                    'S1',
-                    'S2',
-                    'S3',
-                    'S4',
-                    'S5',
-                    'S6',
-                    'S7',
-                    'S8',
-                    'S9',
-                    'S10',
-                    'S11',
-                    'S12',
-                    'S13',
-                  ] as ScreenId[]
-                ).map((sid) => {
-                  const active = currentInspectorKey === sid;
-                  return (
-                    <button
-                      key={sid}
-                      onClick={() => jumpToScreen(sid)}
-                      className={`px-2.5 py-1.5 rounded-xl text-left text-[11px] font-semibold border transition-colors truncate ${
-                        active
-                          ? 'bg-[#F0A31A]/10 border-[#F0A31A] text-[#F0A31A] font-bold'
-                          : 'bg-[#1F2025] border-[#2A2B31] text-[#ECE7DF] hover:bg-[#2A2B31]'
-                      }`}
-                    >
-                      {SCREEN_LABELS[sid]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </aside>
-        )}
-      </div>
+      <PrototypeInspector
+        screen={screen}
+        sportSheetOpen={sportSheetOpen}
+        focusSheetOpen={focusSheetOpen}
+        controlsSheetOpen={controlsSheetOpen}
+        stateMode={stateMode}
+        offline={offline}
+        under18={under18}
+        onChangeStateMode={setStateMode}
+        onToggleOffline={() => setOffline(!offline)}
+        onToggleUnder18={() => setUnder18(!under18)}
+        onSimulateCrash={() => setCrashModalOpen(true)}
+        onJumpToScreen={jumpToScreen}
+      />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <KinetaProvider>
+      <RecordingTimerProvider>
+        <AppShell />
+      </RecordingTimerProvider>
+    </KinetaProvider>
   );
 }

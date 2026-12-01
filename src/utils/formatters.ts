@@ -137,3 +137,85 @@ export function checkFocusModeration(details: string): string | null {
   }
   return null;
 }
+
+const MONTH_INDEX: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+/**
+ * Migrates legacy stringly-typed `startedAt` values ('Just now', 'Yesterday · 6:15 PM',
+ * 'Nov 23 · 6:40 AM', etc.) into valid ISO 8601 timestamps.
+ */
+export function migrateLegacyStartedAt(startedAt: string, now: Date = new Date()): string {
+  if (!startedAt) return now.toISOString();
+  const trimmed = startedAt.trim();
+
+  // Already ISO-like
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (lower === 'just now' || lower.includes('today')) {
+    return now.toISOString();
+  }
+
+  if (lower.includes('yesterday')) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 1);
+    d.setHours(18, 15, 0, 0);
+    return d.toISOString();
+  }
+
+  const monthMatch = trimmed.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})/i);
+  if (monthMatch) {
+    const month = MONTH_INDEX[monthMatch[1].toLowerCase()];
+    const day = parseInt(monthMatch[2], 10);
+    const d = new Date(now.getFullYear(), month, day, 6, 40, 0, 0);
+    if (d.getTime() > now.getTime()) {
+      d.setFullYear(now.getFullYear() - 1);
+    }
+    return d.toISOString();
+  }
+
+  const fallbackParsed = new Date(trimmed);
+  if (!Number.isNaN(fallbackParsed.getTime())) {
+    return fallbackParsed.toISOString();
+  }
+
+  return now.toISOString();
+}
+
+/**
+ * Formats an ISO timestamp (or legacy string) into a human-friendly label
+ * such as 'Today · 6:40 AM', 'Yesterday · 6:15 PM', or 'Nov 23 · 6:40 AM'.
+ */
+export function formatActivityDate(startedAt: string, now: Date = new Date()): string {
+  const iso = migrateLegacyStartedAt(startedAt, now);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return startedAt;
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfTarget) / 86400000);
+
+  const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (diffDays === 0) return `Today · ${timeStr}`;
+  if (diffDays === 1) return `Yesterday · ${timeStr}`;
+
+  const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return `${dateStr} · ${timeStr}`;
+}
+

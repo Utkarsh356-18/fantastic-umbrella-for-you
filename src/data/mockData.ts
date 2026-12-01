@@ -220,6 +220,13 @@ export const EXERCISE_LIBRARY: ExerciseDefinition[] = [
   },
 ];
 
+function relativeIso(daysAgo: number, hour: number, minute: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
 export const INITIAL_ACTIVITIES: LoggedActivity[] = [
   {
     id: 'act_strength_demo',
@@ -227,7 +234,7 @@ export const INITIAL_ACTIVITIES: LoggedActivity[] = [
     sportId: 'weight_training',
     title: 'Evening Upper & Core Strength',
     description: 'Felt strong on top sets; controlled eccentric on bench.',
-    startedAt: 'Yesterday · 6:15 PM',
+    startedAt: relativeIso(1, 18, 15),
     elapsedS: 2880,
     distanceKm: 0,
     elevGainM: 0,
@@ -280,7 +287,7 @@ export const INITIAL_ACTIVITIES: LoggedActivity[] = [
     sportId: 'run',
     title: 'Morning Lakeside Tempo',
     description: 'Crisp air, locked onto 4:45/km for the middle 3 km.',
-    startedAt: 'Nov 23 · 6:40 AM',
+    startedAt: relativeIso(3, 6, 40),
     elapsedS: 1945,
     distanceKm: 6.4,
     elevGainM: 42,
