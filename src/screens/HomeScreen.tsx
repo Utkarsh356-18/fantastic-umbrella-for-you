@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Bell, MessageCircle, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Bell, MessageCircle, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import {
-  Card,
   EmptyState,
   ErrorBanner,
   OverflowMenu,
@@ -13,6 +12,7 @@ import { GuidedWorkout, LoggedActivity, ScreenStateMode } from '../types';
 import { CaughtUp } from './home/CaughtUp';
 import { FeedList } from './home/FeedList';
 import { FeedSettingsSheet } from './home/FeedSettingsSheet';
+import { HomeTopPopovers } from './home/HomeTopPopovers';
 import { MomentsRow } from './home/MomentsRow';
 import { PostComposer } from './home/PostComposer';
 import { TodayStrip } from './home/TodayStrip';
@@ -47,8 +47,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [composerOpen, setComposerOpen] = useState(false);
 
   const feed = useHomeFeed(activities, searchQuery);
-  const handleStart = () =>
-    onStartWorkout ? onStartWorkout() : showToast('Opening Workout...');
+  const handleStart = () => (onStartWorkout ? onStartWorkout() : showToast('Opening Workout...'));
 
   const headerRight = (
     <div className="flex items-center gap-1">
@@ -95,52 +94,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     <div className="flex flex-col h-full bg-canvas relative">
       <ToastBanner toast={toast} onDismiss={dismissToast} />
       <ScreenHeader title="Home" rightSlot={headerRight} />
-
-      {searchOpen && (
-        <div className="px-4 py-2 bg-surface border-b border-border shrink-0">
-          <div className="relative">
-            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search friends, workouts, sports..."
-              aria-label="Search Home feed"
-              className="w-full min-h-[44px] pl-9 pr-10 py-2 rounded-xl bg-elevated border border-border text-body text-ink"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="min-h-[44px] min-w-[44px] absolute right-0 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-muted hover:text-ink cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {notificationsOpen && (
-        <Card variant="surface" padding="sm" className="mx-4 mt-2 space-y-2 shrink-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-micro font-bold uppercase text-muted">
-              Capped Notifications (Quiet hours 10 PM–7 AM)
-            </span>
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen(false)}
-              aria-label="Close notifications"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-muted hover:text-ink cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="text-body-sm bg-elevated rounded-xl p-2.5 text-ink">
-            <strong>Meera</strong> finished a 6.2 km run. Send kudos?
-          </div>
-        </Card>
-      )}
+      <HomeTopPopovers
+        searchOpen={searchOpen}
+        searchQuery={searchQuery}
+        onChangeSearch={setSearchQuery}
+        notificationsOpen={notificationsOpen}
+        onCloseNotifications={() => setNotificationsOpen(false)}
+      />
 
       <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4 pb-20">
         {stateMode === 'loading' ? (
