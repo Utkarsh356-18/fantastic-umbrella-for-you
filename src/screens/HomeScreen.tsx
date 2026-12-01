@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Bell, MessageCircle, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   Card,
@@ -9,23 +9,14 @@ import {
   ToastBanner,
   useToast,
 } from '../components/ui';
-import { useBlocks, useUser } from '../store';
 import { GuidedWorkout, LoggedActivity, ScreenStateMode } from '../types';
-import { formatDuration } from '../utils/formatters';
-import { usePersistedState } from '../utils/storage';
 import { CaughtUp } from './home/CaughtUp';
 import { FeedList } from './home/FeedList';
 import { FeedSettingsSheet } from './home/FeedSettingsSheet';
 import { MomentsRow } from './home/MomentsRow';
 import { PostComposer } from './home/PostComposer';
 import { TodayStrip } from './home/TodayStrip';
-import {
-  FeedOrder,
-  FeedPost,
-  INITIAL_MOMENTS,
-  INITIAL_POSTS,
-  MomentPerson,
-} from './home/types';
+import { useHomeFeed } from './home/useHomeFeed';
 
 export interface HomeScreenProps {
   activities: LoggedActivity[];
@@ -48,83 +39,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   under18 = false,
   stateMode = 'normal',
 }) => {
-  const { user } = useUser();
-  const { isBlocked, isMuted, mutedSports } = useBlocks();
   const { toast, showToast, dismissToast } = useToast();
-
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
 
-  const [feedOrder, setFeedOrder] = usePersistedState<FeedOrder>('home_feed_order', 'personalized');
-  const [dataSaver, setDataSaver] = usePersistedState<boolean>('home_data_saver', true);
-  const [mutePrBadges, setMutePrBadges] = usePersistedState<boolean>('home_mute_pr', false);
-  const [todayCollapsed, setTodayCollapsed] = usePersistedState<boolean>('home_today_collapsed', false);
-  const [openLoopDismissed, setOpenLoopDismissed] = usePersistedState<boolean>('home_open_loop_dismissed', false);
-  const [openLoopMoved, setOpenLoopMoved] = usePersistedState<boolean>('home_open_loop_moved', false);
-  const [moments, setMoments] = usePersistedState<MomentPerson[]>('home_moments', INITIAL_MOMENTS);
-  const [posts, setPosts] = usePersistedState<FeedPost[]>('home_posts', INITIAL_POSTS);
-
-  const allPosts = useMemo(() => {
-    const ownLatest = activities[0];
-    const ownPost: FeedPost[] = ownLatest
-      ? [
-          {
-            id: `own_${ownLatest.id}`,
-            authorId: user.id,
-            authorName: user.name,
-            authorInitials: user.name.slice(0, 1).toUpperCase() || 'Y',
-            isOwn: true,
-            timeLabel: 'Today',
-            timestampMs: new Date(ownLatest.startedAt).getTime() || Date.now(),
-            privacy: ownLatest.privacy,
-            kind: 'activity',
-            sport: ownLatest.sportId === 'strength' ? 'Weight Training' : 'Run',
-            title: ownLatest.title,
-            note: ownLatest.description || 'Logged via Quick Record.',
-            reason: 'Your recent activity',
-            stats: [
-              ...(ownLatest.distanceKm > 0
-                ? [{ label: 'Distance', value: `${ownLatest.distanceKm.toFixed(1)} km` }]
-                : []),
-              { label: 'Duration', value: formatDuration(ownLatest.elapsedS) },
-            ],
-            kudosByMe: false,
-            kudosCount: 4,
-            kudosNamed: ['Meera', 'Rohan'],
-            comments: [],
-          },
-        ]
-      : [];
-
-    const combined = [...ownPost, ...posts].filter((p) => {
-      if (isBlocked(p.authorId) || isMuted(p.authorId)) return false;
-      if (mutedSports.includes(p.sport)) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        if (!`${p.authorName} ${p.title} ${p.sport} ${p.note || ''}`.toLowerCase().includes(q)) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    if (feedOrder === 'latest') {
-      return [...combined].sort((a, b) => b.timestampMs - a.timestampMs);
-    }
-    return [...combined].sort((a, b) => {
-      const favDiff = (b.isFavourite ? 1 : 0) - (a.isFavourite ? 1 : 0);
-      return favDiff !== 0 ? favDiff : b.timestampMs - a.timestampMs;
-    });
-  }, [activities, posts, user.id, user.name, isBlocked, isMuted, mutedSports, searchQuery, feedOrder]);
-
-  const kudosSentCount = useMemo(
-    () => allPosts.filter((p) => p.kudosByMe).length + moments.filter((m) => m.kudosSent).length,
-    [allPosts, moments]
-  );
-
+  const feed = useHomeFeed(activities, searchQuery);
   const handleStart = () =>
     onStartWorkout ? onStartWorkout() : showToast('Opening Workout...');
 
@@ -242,102 +164,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ) : (
           <>
             <TodayStrip
-              collapsed={todayCollapsed}
-              onToggleCollapse={() => setTodayCollapsed((v) => !v)}
-              openLoopDismissed={openLoopDismissed}
-              openLoopMoved={openLoopMoved}
+              collapsed={feed.todayCollapsed}
+              onToggleCollapse={() => feed.setTodayCollapsed((v) => !v)}
+              openLoopDismissed={feed.openLoopDismissed}
+              openLoopMoved={feed.openLoopMoved}
               onMoveOpenLoop={() => {
-                setOpenLoopMoved(true);
+                feed.setOpenLoopMoved(true);
                 showToast('Moved to Today’s Plan', { tone: 'success' });
               }}
-              onDismissOpenLoop={() => setOpenLoopDismissed(true)}
+              onDismissOpenLoop={() => feed.setOpenLoopDismissed(true)}
               onStartWorkout={handleStart}
             />
-
             <MomentsRow
-              moments={moments}
+              moments={feed.moments}
               onSendKudos={(m) => {
-                setMoments((prev) =>
-                  prev.map((item) => (item.id === m.id ? { ...item, kudosSent: true } : item))
-                );
+                feed.sendMomentKudos(m.id);
                 showToast(`Sent kudos to ${m.name}`, { tone: 'success' });
               }}
             />
-
             <FeedList
-              posts={allPosts}
-              feedOrder={feedOrder}
-              onChangeFeedOrder={setFeedOrder}
+              posts={feed.allPosts}
+              feedOrder={feed.feedOrder}
+              onChangeFeedOrder={feed.setFeedOrder}
               latestActivity={activities[0]}
-              dataSaver={dataSaver}
-              mutePrBadges={mutePrBadges}
+              dataSaver={feed.dataSaver}
+              mutePrBadges={feed.mutePrBadges}
               onOpenActivity={onOpenActivity}
               onSaveGuidedWorkout={onSaveGuidedWorkout}
               onOpenDiscoverSessions={onOpenDiscoverSessions}
-              onToggleKudos={(postId) =>
-                setPosts((prev) =>
-                  prev.map((p) =>
-                    p.id === postId
-                      ? {
-                          ...p,
-                          kudosByMe: !p.kudosByMe,
-                          kudosCount: p.kudosByMe ? Math.max(0, p.kudosCount - 1) : p.kudosCount + 1,
-                        }
-                      : p
-                  )
-                )
-              }
-              onAddComment={(postId, text, isOffline) =>
-                setPosts((prev) =>
-                  prev.map((p) =>
-                    p.id === postId
-                      ? {
-                          ...p,
-                          comments: [
-                            ...p.comments,
-                            {
-                              id: `c_${Date.now()}`,
-                              author: user.name,
-                              text,
-                              time: isOffline ? 'Queued' : 'Just now',
-                              pendingSync: isOffline,
-                            },
-                          ],
-                        }
-                      : p
-                  )
-                )
-              }
-              onToggleThreadMute={(postId) =>
-                setPosts((prev) =>
-                  prev.map((p) => (p.id === postId ? { ...p, threadMuted: !p.threadMuted } : p))
-                )
-              }
-              onVotePoll={(postId, optionId) =>
-                setPosts((prev) =>
-                  prev.map((p) =>
-                    p.id === postId && p.pollOptions && !p.votedOptionId
-                      ? {
-                          ...p,
-                          votedOptionId: optionId,
-                          pollOptions: p.pollOptions.map((o) =>
-                            o.id === optionId ? { ...o, votes: o.votes + 1 } : o
-                          ),
-                        }
-                      : p
-                  )
-                )
-              }
-              onMarkSaved={(postId) =>
-                setPosts((prev) =>
-                  prev.map((item) => (item.id === postId ? { ...item, saved: true } : item))
-                )
-              }
+              onToggleKudos={feed.toggleKudos}
+              onAddComment={feed.addComment}
+              onToggleThreadMute={feed.toggleThreadMute}
+              onVotePoll={feed.votePoll}
+              onMarkSaved={feed.markSaved}
               onShowToast={(msg, tone) => showToast(msg, { tone })}
               onResetFilters={searchQuery ? () => setSearchQuery('') : undefined}
             />
-
-            <CaughtUp kudosSentCount={kudosSentCount} onStartWorkout={handleStart} />
+            <CaughtUp kudosSentCount={feed.kudosSentCount} onStartWorkout={handleStart} />
           </>
         )}
       </div>
@@ -355,17 +218,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <FeedSettingsSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        dataSaver={dataSaver}
-        onChangeDataSaver={setDataSaver}
-        mutePrBadges={mutePrBadges}
-        onChangeMutePrBadges={setMutePrBadges}
+        dataSaver={feed.dataSaver}
+        onChangeDataSaver={feed.setDataSaver}
+        mutePrBadges={feed.mutePrBadges}
+        onChangeMutePrBadges={feed.setMutePrBadges}
       />
 
       <PostComposer
         open={composerOpen}
         onClose={() => setComposerOpen(false)}
         under18={under18}
-        onPublish={(newPost) => setPosts((prev) => [newPost, ...prev])}
+        onPublish={feed.addPost}
         onShowToast={(msg, tone) => showToast(msg, { tone })}
       />
     </div>
