@@ -5,3 +5,9 @@ build/
 .env
 .env.*
 !.env.example
+
+node_modules
+
+dist
+
+tsconfig.tsbuildinfo
