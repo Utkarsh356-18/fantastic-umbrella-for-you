@@ -113,6 +113,34 @@ export const FUEL_MEALS: FuelMeal[] = [
       'Serve on toasted bread.',
     ],
   },
+  {
+    id: 'fm_idli_sambar',
+    slot: 'Breakfast',
+    name: 'Steamed Idli + Moong Dal Sambar',
+    cuisine: 'South Indian',
+    diet: ['Vegetarian', 'Eggetarian', 'Vegan', 'Non-Veg'],
+    allergens: [],
+    timeMin: 15,
+    costInr: 40,
+    proteinG: 16,
+    kcal: 360,
+    carbsG: 62,
+    fatG: 5,
+    collection: 'Allergen-free staples',
+    reason: 'Fermented rice-lentil idlis digest easily before morning sessions',
+    story: 'Light steamed idlis with thick moong sambar — zero dairy, zero nuts, gentle on the gut.',
+    testedBy: 'Chef Rohan · Reviewed by Dt. Kavita (Nov 2026)',
+    ingredients: [
+      { item: 'Steamed idlis', qty: '3 pieces' },
+      { item: 'Thick moong dal sambar', qty: '1.5 bowls' },
+      { item: 'Roasted cumin & curry leaves', qty: '1 tsp' },
+    ],
+    steps: [
+      'Steam fermented idli batter for 10 minutes until fluffy.',
+      'Simmer moong dal sambar with drumstick, tomato, and curry-leaf tadka.',
+      'Serve warm with extra sambar.',
+    ],
+  },
 
   // LUNCH
   {

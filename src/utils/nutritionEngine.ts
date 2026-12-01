@@ -161,12 +161,14 @@ export function buildDayPlan(
   const hasAllergen = (m: FuelMeal): boolean =>
     m.allergens.some((a) => input.allergens.includes(a));
 
+  const safeMeals = meals.filter((m) => isAllowedDiet(m) && !hasAllergen(m));
+
   const slots: PlannedSlot[] = SLOT_SHARES.map(({ slot, share }) => {
     const slotKcalTarget = target.kcal * share;
     const slotProteinTarget = Math.max(1, target.proteinG * share);
 
-    const candidates = meals
-      .filter((m) => m.slot === slot && isAllowedDiet(m) && !hasAllergen(m))
+    const candidates = safeMeals
+      .filter((m) => m.slot === slot)
       .map((meal) => {
         const rawScale = slotKcalTarget / Math.max(1, meal.kcal);
         const portion = Math.min(2.0, Math.max(0.5, roundToQuarter(rawScale)));
@@ -178,7 +180,7 @@ export function buildDayPlan(
       .sort((a, b) => a.score - b.score);
 
     const fallback = candidates[0] ?? {
-      meal: meals[0],
+      meal: safeMeals[0] ?? meals[0],
       portion: 1,
       score: 0,
     };
