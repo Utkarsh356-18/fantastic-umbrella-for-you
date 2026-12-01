@@ -47,8 +47,9 @@ export const HabitStreakStrip: React.FC<HabitStreakStripProps> = ({
 
       {/* 7-Day Rhythm Chain */}
       <div className="grid grid-cols-7 gap-1.5">
-        {weekDays.map((d) => {
-          const isUnfinishedToday = d.isToday && !todayDone;
+        {weekDays.map((d, idx) => {
+          const isToday = idx === weekDays.length - 1;
+          const isUnfinishedToday = isToday && !todayDone;
           const bg = isUnfinishedToday
             ? todayCommitted
               ? 'bg-accent/12 border border-dashed border-accent text-accent'
@@ -71,7 +72,7 @@ export const HabitStreakStrip: React.FC<HabitStreakStripProps> = ({
                 aria-pressed={todayCommitted}
                 className={`min-h-[44px] rounded-lg flex items-center justify-center text-[10px] font-bold transition-all cursor-pointer ${bg}`}
               >
-                <span>{d.label}</span>
+                <span>Today</span>
               </button>
             );
           }
@@ -81,7 +82,7 @@ export const HabitStreakStrip: React.FC<HabitStreakStripProps> = ({
               key={d.dateKey}
               className={`min-h-[44px] rounded-lg flex items-center justify-center text-[10px] font-bold ${bg}`}
             >
-              <span>{d.label}</span>
+              <span>{isToday ? 'Today' : d.label.slice(0, 1)}</span>
             </div>
           );
         })}
