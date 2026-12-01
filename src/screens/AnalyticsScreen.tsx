@@ -1,42 +1,87 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
-  Flame,
-  Clock,
   Activity,
-  Dumbbell,
-  MapPin,
   ChevronRight,
 } from 'lucide-react';
-import { LoggedActivity } from '../types';
+import { LoggedActivity, ScreenStateMode } from '../types';
 import { SPORTS } from '../data/mockData';
 import { SportIcon } from '../components/SportIcon';
-import { computeStrengthTotals, formatDurationShort } from '../utils/formatters';
+import {
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Pill,
+  ScreenHeader,
+  StatTile,
+} from '../components/ui';
+import { heatmap28d, sessionsThisWeek, weeklyMinutes } from '../store';
+import {
+  computeStrengthTotals,
+  formatActivityDate,
+  formatDurationShort,
+  migrateLegacyStartedAt,
+} from '../utils/formatters';
 
 type AnalyticsPeriod = 'Today' | 'Week' | 'Month';
+
+const DAY_MS = 86400000;
+
+function toLocalDayKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export const AnalyticsScreen: React.FC<{
   activities: LoggedActivity[];
   onBack: () => void;
   onOpenActivity: (a: LoggedActivity) => void;
-}> = ({ activities, onBack, onOpenActivity }) => {
+  stateMode?: ScreenStateMode;
+  onRetryState?: () => void;
+}> = ({
+  activities,
+  onBack,
+  onOpenActivity,
+  stateMode = 'normal',
+  onRetryState,
+}) => {
   const [period, setPeriod] = useState<AnalyticsPeriod>('Week');
 
-  // Filter user's actual logged activities by period
-  const filtered = activities.filter((a) => {
+  const now = useMemo(() => new Date(), [activities]);
+  const todayKey = useMemo(() => toLocalDayKey(now), [now]);
+
+  const filtered = useMemo(() => {
+    if (stateMode === 'empty') return [];
+
     if (period === 'Today') {
-      return a.startedAt === 'Just now' || a.startedAt.toLowerCase().includes('today');
+      return activities.filter((a) => {
+        const d = new Date(migrateLegacyStartedAt(a.startedAt, now));
+        return toLocalDayKey(d) === todayKey;
+      });
     }
+
     if (period === 'Week') {
-      return (
-        a.startedAt === 'Just now' ||
-        a.startedAt.toLowerCase().includes('today') ||
-        a.startedAt.toLowerCase().includes('yesterday') ||
-        a.startedAt.includes('Nov')
-      );
+      return sessionsThisWeek(activities, now);
     }
-    return true; // Month includes all recent + historical sessions
-  });
+
+    // Month: rolling 30-day window ending today
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
+    return activities.filter((a) => {
+      const d = new Date(migrateLegacyStartedAt(a.startedAt, now));
+      const startOfTarget = new Date(
+        d.getFullYear(),
+        d.getMonth(),
+        d.getDate()
+      ).getTime();
+      const diffDays = Math.round((startOfToday - startOfTarget) / DAY_MS);
+      return diffDays >= 0 && diffDays < 30;
+    });
+  }, [activities, now, period, stateMode, todayKey]);
 
   const totalSessions = filtered.length;
   const totalSeconds = filtered.reduce((s, a) => s + a.elapsedS, 0);
@@ -47,218 +92,274 @@ export const AnalyticsScreen: React.FC<{
     return s + computeStrengthTotals(a.exercises, 'kg').totalVolumeKg;
   }, 0);
 
-  // Sport breakdown
-  const bySport = filtered.reduce<Record<string, { count: number; secs: number }>>(
-    (acc, a) => {
-      const cur = acc[a.sportId] ?? { count: 0, secs: 0 };
-      acc[a.sportId] = { count: cur.count + 1, secs: cur.secs + a.elapsedS };
-      return acc;
-    },
-    {}
+  const bySport = useMemo(
+    () =>
+      filtered.reduce<Record<string, { count: number; secs: number }>>(
+        (acc, a) => {
+          const cur = acc[a.sportId] ?? { count: 0, secs: 0 };
+          acc[a.sportId] = {
+            count: cur.count + 1,
+            secs: cur.secs + a.elapsedS,
+          };
+          return acc;
+        },
+        {}
+      ),
+    [filtered]
   );
 
-  // Bar chart data derived from period & user's actual sessions
-  const todayMins = Math.round(totalSeconds / 60);
-  const chartBars =
-    period === 'Today'
-      ? [
-          { label: 'Morning', mins: Math.round(todayMins * 0.45) },
-          { label: 'Midday', mins: Math.round(todayMins * 0.2) },
-          { label: 'Evening', mins: Math.round(todayMins * 0.35) },
-        ]
-      : period === 'Week'
-      ? [
-          { label: 'Mon', mins: 32 },
-          { label: 'Tue', mins: 45 },
-          { label: 'Wed', mins: 0 },
-          { label: 'Thu', mins: 38 },
-          { label: 'Fri', mins: 25 },
-          { label: 'Sat', mins: Math.max(20, Math.round(totalSeconds / 60) - 90) },
-          { label: 'Sun', mins: activities[0]?.startedAt === 'Just now' ? Math.max(15, Math.round(activities[0].elapsedS / 60)) : 48 },
-        ]
-      : [
-          { label: 'Wk 1', mins: 165 },
-          { label: 'Wk 2', mins: 195 },
-          { label: 'Wk 3', mins: 210 },
-          { label: 'Wk 4', mins: Math.max(120, Math.round(totalSeconds / 60)) },
+  const chartBars = useMemo(() => {
+    if (stateMode === 'empty') {
+      if (period === 'Today') {
+        return [
+          { label: 'Morning', mins: 0 },
+          { label: 'Midday', mins: 0 },
+          { label: 'Evening', mins: 0 },
         ];
+      }
+      if (period === 'Week') {
+        return weeklyMinutes([], now).map((d) => ({ label: d.label, mins: 0 }));
+      }
+      return [
+        { label: 'Wk 1', mins: 0 },
+        { label: 'Wk 2', mins: 0 },
+        { label: 'Wk 3', mins: 0 },
+        { label: 'Wk 4', mins: 0 },
+      ];
+    }
+
+    if (period === 'Today') {
+      const buckets = { Morning: 0, Midday: 0, Evening: 0 };
+      for (const a of filtered) {
+        const hour = new Date(migrateLegacyStartedAt(a.startedAt, now)).getHours();
+        const mins = Math.round(a.elapsedS / 60);
+        if (hour < 12) buckets.Morning += mins;
+        else if (hour < 17) buckets.Midday += mins;
+        else buckets.Evening += mins;
+      }
+      return [
+        { label: 'Morning', mins: buckets.Morning },
+        { label: 'Midday', mins: buckets.Midday },
+        { label: 'Evening', mins: buckets.Evening },
+      ];
+    }
+
+    if (period === 'Week') {
+      return weeklyMinutes(activities, now).map((d) => ({
+        label: d.label,
+        mins: d.mins,
+      }));
+    }
+
+    const days28 = heatmap28d(activities, now);
+    return [0, 1, 2, 3].map((wkIdx) => {
+      const slice = days28.slice(wkIdx * 7, wkIdx * 7 + 7);
+      const mins = slice.reduce((sum, d) => sum + d.minutes, 0);
+      return { label: `Wk ${wkIdx + 1}`, mins };
+    });
+  }, [activities, filtered, now, period, stateMode]);
 
   const maxBar = Math.max(30, ...chartBars.map((b) => b.mins));
+  const chartTotalMins = chartBars.reduce((s, b) => s + b.mins, 0);
 
   return (
-    <div className="flex flex-col h-full bg-[#0D0E10]">
-      {/* Header */}
-      <div className="px-4 pt-3 pb-3 bg-[#16171B] border-b border-[#2A2B31] space-y-3 shrink-0">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={onBack}
-            className="p-1.5 -ml-1.5 rounded-full hover:bg-[#1F2025] cursor-pointer"
-            aria-label="Back"
-          >
-            <ArrowLeft className="w-5 h-5 text-[#ECE7DF]" />
-          </button>
-          <h1 className="text-[16px] font-extrabold text-[#ECE7DF]">Activity Analytics</h1>
-          <div className="w-8" />
-        </div>
+    <div className="flex flex-col h-full bg-canvas">
+      <ScreenHeader title="Activity Analytics" onBack={onBack} />
 
-        {/* Today / Week / Month Switcher */}
-        <div className="grid grid-cols-3 gap-1.5 bg-[#1F2025] p-1 rounded-xl border border-[#2A2B31]">
+      {/* Period Switcher */}
+      <div className="px-4 py-2.5 bg-surface border-b border-border shrink-0">
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Analytics period">
           {(['Today', 'Week', 'Month'] as AnalyticsPeriod[]).map((p) => (
-            <button
+            <Pill
               key={p}
+              active={period === p}
               onClick={() => setPeriod(p)}
-              className={`py-1.5 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
-                period === p
-                  ? 'bg-[#2A2B31] text-[#ECE7DF]'
-                  : 'text-[#A39D93] hover:text-[#ECE7DF]'
-              }`}
+              className="justify-center w-full"
             >
               {p}
-            </button>
+            </Pill>
           ))}
         </div>
       </div>
 
       {/* Scrollable Analytics Content */}
       <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4 pb-6">
-        {/* KPI Summary Grid */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <KpiCard
-            icon={<Activity className="w-4 h-4 text-[#F0A31A]" />}
-            label="Workouts"
-            value={`${totalSessions}`}
-            sub={`${period} sessions`}
+        {stateMode === 'error' && (
+          <ErrorBanner
+            title="Could not load analytics"
+            message="Check your connection or retry syncing local workout history."
+            onRetry={onRetryState}
           />
-          <KpiCard
-            icon={<Clock className="w-4 h-4 text-[#8AA0BD]" />}
-            label="Active Time"
-            value={totalSeconds > 0 ? formatDurationShort(totalSeconds) : '0 min'}
-            sub="Total duration"
-          />
-          <KpiCard
-            icon={<MapPin className="w-4 h-4 text-[#8DAA91]" />}
-            label="Distance"
-            value={`${totalDistanceKm.toFixed(1)} km`}
-            sub="GPS activities"
-          />
-          <KpiCard
-            icon={<Flame className="w-4 h-4 text-[#F0A31A]" />}
-            label="Energy"
-            value={`${totalCalories} kcal`}
-            sub={totalVolumeKg > 0 ? `${totalVolumeKg.toLocaleString()} kg lifted` : 'Estimated burn'}
-          />
-        </div>
+        )}
 
-        {/* Training Minutes Bar Chart */}
-        <section className="bg-[#16171B] rounded-2xl border border-[#2A2B31] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-[14px] font-bold text-[#ECE7DF]">Training Minutes</h2>
-              <p className="text-[11px] text-[#A39D93]">{period} activity distribution</p>
+        {stateMode === 'loading' ? (
+          <div className="space-y-4" aria-busy="true" aria-label="Loading analytics">
+            <div className="grid grid-cols-2 gap-2.5">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="h-24 rounded-2xl bg-surface border border-border animate-pulse"
+                />
+              ))}
             </div>
-            <span className="font-mono-num text-[12px] font-bold text-[#F0A31A]">
-              {chartBars.reduce((s, b) => s + b.mins, 0)} min
-            </span>
+            <div className="h-44 rounded-2xl bg-surface border border-border animate-pulse" />
+            <div className="h-32 rounded-2xl bg-surface border border-border animate-pulse" />
           </div>
+        ) : stateMode === 'empty' || (activities.length === 0 && filtered.length === 0) ? (
+          <EmptyState
+            icon={<Activity className="w-5 h-5" />}
+            title="No workouts logged yet"
+            description="Record a cardio or strength session to unlock real-time weekly trends and sport breakdowns."
+            action={{ label: 'Back to Workout', onClick: onBack }}
+          />
+        ) : (
+          <>
+            {/* KPI Summary Grid */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <StatTile
+                label="Workouts"
+                value={totalSessions}
+                hint={`${period} sessions`}
+                tone="accent"
+              />
+              <StatTile
+                label="Active Time"
+                value={totalSeconds > 0 ? formatDurationShort(totalSeconds) : '0 min'}
+                hint="Total duration"
+                tone="info"
+              />
+              <StatTile
+                label="Distance"
+                value={totalDistanceKm.toFixed(1)}
+                unit="km"
+                hint="GPS activities"
+                tone="success"
+              />
+              <StatTile
+                label="Energy"
+                value={totalCalories}
+                unit="kcal"
+                hint={
+                  totalVolumeKg > 0
+                    ? `${totalVolumeKg.toLocaleString()} kg lifted`
+                    : 'Estimated burn'
+                }
+              />
+            </div>
 
-          <div className="flex items-end justify-between gap-2 h-32 pt-2">
-            {chartBars.map((bar) => {
-              const heightPct = Math.round((bar.mins / maxBar) * 100);
-              return (
-                <div key={bar.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                  <span className="font-mono-num text-[10px] font-bold text-[#A39D93]">
-                    {bar.mins > 0 ? bar.mins : ''}
-                  </span>
-                  <div className="w-full max-w-7 bg-[#1F2025] rounded-t-lg h-20 flex items-end overflow-hidden">
+            {/* Training Minutes Bar Chart */}
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-card font-bold text-ink">Training Minutes</h2>
+                  <p className="text-[11px] text-muted">{period} activity distribution</p>
+                </div>
+                <span className="font-mono-num text-[12px] font-bold text-accent">
+                  {chartTotalMins} min
+                </span>
+              </div>
+
+              <div className="flex items-end justify-between gap-2 h-32 pt-2">
+                {chartBars.map((bar) => {
+                  const heightPct = Math.round((bar.mins / maxBar) * 100);
+                  return (
                     <div
-                      className="w-full bg-[#F0A31A] rounded-t-lg transition-all duration-300"
-                      style={{ height: `${Math.max(bar.mins > 0 ? 12 : 0, heightPct)}%` }}
-                    />
-                  </div>
-                  <span className="text-[10.5px] font-semibold text-[#A39D93]">{bar.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Sport Breakdown */}
-        <section className="bg-[#16171B] rounded-2xl border border-[#2A2B31] p-4 space-y-3">
-          <h2 className="text-[14px] font-bold text-[#ECE7DF]">By Sport</h2>
-          {Object.keys(bySport).length === 0 ? (
-            <p className="text-[12.5px] text-[#A39D93]">
-              No activities logged in {period.toLowerCase()} yet. Start a workout to see stats here.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {Object.entries(bySport).map(([sportId, data]) => {
-                const sp = SPORTS.find((s) => s.id === sportId) ?? SPORTS[0];
-                return (
-                  <div key={sportId} className="flex items-center justify-between text-[13px]">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-[#1F2025] border border-[#2A2B31] flex items-center justify-center">
-                        <SportIcon sportId={sportId} className="w-4 h-4 text-[#ECE7DF]" />
+                      key={bar.label}
+                      className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end"
+                    >
+                      <span className="font-mono-num text-[10px] font-bold text-muted">
+                        {bar.mins > 0 ? bar.mins : ''}
+                      </span>
+                      <div className="w-full max-w-7 bg-elevated rounded-t-lg h-20 flex items-end overflow-hidden">
+                        <div
+                          className="w-full bg-accent rounded-t-lg transition-all duration-300"
+                          style={{
+                            height: `${Math.max(bar.mins > 0 ? 12 : 0, heightPct)}%`,
+                          }}
+                        />
                       </div>
-                      <div>
-                        <div className="font-bold text-[#ECE7DF]">{sp.name}</div>
-                        <div className="text-[11px] text-[#A39D93]">{data.count} session(s)</div>
+                      <span className="text-[10.5px] font-semibold text-muted">
+                        {bar.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* Sport Breakdown */}
+            <Card className="space-y-3">
+              <h2 className="text-card font-bold text-ink">By Sport</h2>
+              {Object.keys(bySport).length === 0 ? (
+                <p className="text-body-sm text-muted">
+                  No activities logged in {period.toLowerCase()} yet. Start a workout to see stats here.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {Object.entries(bySport).map(([sportId, data]) => {
+                    const sp = SPORTS.find((s) => s.id === sportId) ?? SPORTS[0];
+                    return (
+                      <div
+                        key={sportId}
+                        className="flex items-center justify-between text-body"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-elevated border border-border flex items-center justify-center">
+                            <SportIcon sportId={sportId} className="w-4 h-4 text-ink" />
+                          </div>
+                          <div>
+                            <div className="font-bold text-ink">{sp.name}</div>
+                            <div className="text-[11px] text-muted">
+                              {data.count} {data.count === 1 ? 'session' : 'sessions'}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-mono-num font-bold text-ink">
+                          {formatDurationShort(data.secs)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+
+            {/* Matching Sessions List */}
+            {filtered.length > 0 && (
+              <section className="space-y-2">
+                <h2 className="text-micro font-bold uppercase text-muted">
+                  Sessions ({filtered.length})
+                </h2>
+                {filtered.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => onOpenActivity(a)}
+                    className="w-full min-h-[52px] bg-surface rounded-xl border border-border p-3 flex items-center justify-between text-left hover:border-active cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <SportIcon
+                        sportId={a.sportId}
+                        className="w-4 h-4 text-accent shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-bold text-ink truncate">
+                          {a.title}
+                        </div>
+                        <div className="text-[11px] text-muted font-mono-num">
+                          {formatActivityDate(a.startedAt, now)} ·{' '}
+                          {formatDurationShort(a.elapsedS)}
+                        </div>
                       </div>
                     </div>
-                    <span className="font-mono-num font-bold text-[#ECE7DF]">
-                      {formatDurationShort(data.secs)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Matching Sessions List */}
-        {filtered.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="text-[13px] font-bold uppercase tracking-wider text-[#A39D93]">
-              Sessions ({filtered.length})
-            </h2>
-            {filtered.map((a) => (
-              <button
-                key={a.id}
-                onClick={() => onOpenActivity(a)}
-                className="w-full bg-[#16171B] rounded-xl border border-[#2A2B31] p-3 flex items-center justify-between text-left hover:border-[#3A3B42] cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <SportIcon sportId={a.sportId} className="w-4 h-4 text-[#F0A31A] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-bold text-[#ECE7DF] truncate">{a.title}</div>
-                    <div className="text-[11px] text-[#A39D93]">
-                      {a.startedAt} · {formatDurationShort(a.elapsedS)}
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#A39D93] shrink-0" />
-              </button>
-            ))}
-          </section>
+                    <ChevronRight className="w-4 h-4 text-muted shrink-0" />
+                  </button>
+                ))}
+              </section>
+            )}
+          </>
         )}
       </div>
     </div>
   );
 };
-
-const KpiCard: React.FC<{
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  sub: string;
-}> = ({ icon, label, value, sub }) => (
-  <div className="bg-[#16171B] rounded-2xl border border-[#2A2B31] p-3.5 space-y-1">
-    <div className="flex items-center justify-between">
-      <span className="text-[11px] font-bold uppercase tracking-wider text-[#A39D93]">{label}</span>
-      {icon}
-    </div>
-    <div className="font-mono-num text-[20px] font-extrabold text-[#ECE7DF] leading-tight">
-      {value}
-    </div>
-    <div className="text-[11px] text-[#A39D93]">{sub}</div>
-  </div>
-);
