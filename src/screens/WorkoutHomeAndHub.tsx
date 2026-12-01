@@ -169,7 +169,7 @@ export const WorkoutHomeScreen: React.FC<WorkoutHomeProps> = ({
   );
 
   const focusChipLabel =
-    focus.category === 'none' ? 'Set Focus' : FOCUS_LABELS[focus.category];
+    focus.category === 'none' ? 'Set Focus' : FOCUS_LABELS[focus.category].label;
 
   return (
     <div className="flex flex-col h-full bg-canvas">
@@ -180,7 +180,7 @@ export const WorkoutHomeScreen: React.FC<WorkoutHomeProps> = ({
           subtitle={
             focus.category === 'none'
               ? 'Weekly batch · Refreshes Mon 00:00'
-              : `Ranked for ${FOCUS_LABELS[focus.category]}`
+              : `Ranked for ${FOCUS_LABELS[focus.category].label}`
           }
           onBack={onBackFromHub}
           backLabel="Back to Workout tab"
