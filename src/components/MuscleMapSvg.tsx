@@ -5,21 +5,22 @@ interface MuscleMapSvgProps {
   muscleScores: Partial<Record<MuscleGroup, number>>;
   view?: 'front' | 'back' | 'both';
   transparent?: boolean;
+  dark?: boolean;
 }
 
-function getMuscleFill(score: number | undefined, darkBg: boolean): string {
-  if (!score || score <= 0) return darkBg ? '#2A2B31' : '#2A2B31';
-  if (score >= 4) return '#F0A31A';
-  if (score >= 2) return '#FFD98A';
-  return '#F0A31A';
+function getMuscleFill(score: number | undefined, _dark = true): string {
+  if (!score || score <= 0) return 'var(--color-active)';
+  if (score >= 4) return 'var(--color-accent)';
+  if (score >= 2) return 'var(--color-ink)';
+  return 'var(--color-accent)';
 }
 
 const FrontSilhouette: React.FC<{ scores: Partial<Record<MuscleGroup, number>>; dark: boolean }> = ({
   scores,
   dark,
 }) => {
-  const baseBody = dark ? '#1F2025' : '#F1F3F6';
-  const stroke = dark ? '#2A2B31' : '#3A3B42';
+  const baseBody = dark ? 'var(--color-elevated)' : 'var(--color-ink)';
+  const stroke = dark ? 'var(--color-border)' : 'var(--color-muted)';
 
   return (
     <svg viewBox="0 0 140 240" className="w-full h-full max-h-56">
@@ -81,8 +82,8 @@ const BackSilhouette: React.FC<{ scores: Partial<Record<MuscleGroup, number>>; d
   scores,
   dark,
 }) => {
-  const baseBody = dark ? '#1F2025' : '#F1F3F6';
-  const stroke = dark ? '#2A2B31' : '#3A3B42';
+  const baseBody = dark ? 'var(--color-elevated)' : 'var(--color-ink)';
+  const stroke = dark ? 'var(--color-border)' : 'var(--color-muted)';
 
   return (
     <svg viewBox="0 0 140 240" className="w-full h-full max-h-56">
@@ -130,21 +131,23 @@ export const MuscleMapSvg: React.FC<MuscleMapSvgProps> = ({
   muscleScores,
   view = 'both',
   transparent = false,
+  dark = true,
 }) => {
+  const useDark = dark || transparent;
   return (
     <div className="flex items-center justify-center gap-4 w-full">
       {(view === 'front' || view === 'both') && (
         <div className="flex flex-col items-center flex-1">
-          <FrontSilhouette scores={muscleScores} dark={transparent} />
-          <span className={`text-[10px] font-semibold uppercase tracking-wider mt-1 ${transparent ? 'text-[#A39D93]' : 'text-[#A39D93]'}`}>
+          <FrontSilhouette scores={muscleScores} dark={useDark} />
+          <span className="text-[10px] font-semibold uppercase tracking-wider mt-1 text-muted">
             Front
           </span>
         </div>
       )}
       {(view === 'back' || view === 'both') && (
         <div className="flex flex-col items-center flex-1">
-          <BackSilhouette scores={muscleScores} dark={transparent} />
-          <span className={`text-[10px] font-semibold uppercase tracking-wider mt-1 ${transparent ? 'text-[#A39D93]' : 'text-[#A39D93]'}`}>
+          <BackSilhouette scores={muscleScores} dark={useDark} />
+          <span className="text-[10px] font-semibold uppercase tracking-wider mt-1 text-muted">
             Back
           </span>
         </div>

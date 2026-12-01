@@ -289,58 +289,60 @@ export const ReplaceExerciseModal: React.FC<{
   );
 
   return (
-    <div className="absolute inset-0 z-[60] bg-[#16171B] flex flex-col overflow-hidden">
-        <div className="px-4 pt-3.5 pb-3 border-b border-[#2A2B31] space-y-2.5 shrink-0">
+    <div className="absolute inset-0 z-[60] bg-surface flex flex-col overflow-hidden">
+        <div className="px-4 pt-3.5 pb-3 border-b border-border space-y-2.5 shrink-0">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-[15px] font-extrabold text-[#ECE7DF]">Replace Exercise</h3>
-              <p className="text-[11px] text-[#A39D93] truncate">
+              <h3 className="text-[15px] font-extrabold text-ink">Replace Exercise</h3>
+              <p className="text-[11px] text-muted truncate">
                 Replacing: {currentName}
               </p>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full hover:bg-[#1F2025] cursor-pointer"
+              className="w-11 h-11 rounded-full hover:bg-elevated flex items-center justify-center cursor-pointer"
               aria-label="Close replace list"
             >
-              <X className="w-5 h-5 text-[#A39D93]" />
+              <X className="w-5 h-5 text-muted" />
             </button>
           </div>
 
           <div className="relative">
-            <Search className="w-4 h-4 text-[#A39D93] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search exercises..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#1F2025] border border-[#2A2B31] text-[13px] focus:outline-none focus:border-[#0D0E10]"
+              className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-elevated border border-border text-[13px] text-ink focus:outline-none focus:border-accent"
             />
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-[#F1F3F6] px-4">
+        <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-border px-4">
           {filtered.map((item) => {
             const isCurrent = item.name.toLowerCase() === currentName.toLowerCase();
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => onSelect(item)}
-                className="w-full py-3 flex items-center gap-3 text-left hover:bg-[#1F2025] -mx-2 px-2 rounded-xl transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-3 flex items-center gap-3 text-left hover:bg-elevated -mx-2 px-2 rounded-xl transition-colors cursor-pointer"
               >
                 <ExerciseAnimation exerciseName={item.name} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-bold text-[#ECE7DF] truncate">
+                  <div className="text-[13.5px] font-bold text-ink truncate">
                     {item.name}
                   </div>
-                  <div className="text-[11px] text-[#A39D93] truncate">
+                  <div className="text-[11px] text-muted truncate">
                     {item.equipment} · {item.muscles.map((m) => m.group).join(', ')}
                   </div>
                 </div>
                 {isCurrent ? (
-                  <Check className="w-4 h-4 text-[#F0A31A] shrink-0" />
+                  <Check className="w-4 h-4 text-accent shrink-0" />
                 ) : (
-                  <span className="text-[11px] font-bold text-[#F0A31A] shrink-0">Select</span>
+                  <span className="text-[11px] font-bold text-accent shrink-0">Select</span>
                 )}
               </button>
             );
@@ -376,15 +378,16 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
   );
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#16171B] flex flex-col overflow-hidden">
+    <div className="absolute inset-0 z-50 bg-surface flex flex-col overflow-hidden">
         {/* Top Header */}
-        <div className="px-4 pt-4 pb-3 border-b border-[#2A2B31] flex items-center justify-between gap-2 shrink-0">
-          <h2 className="text-[16px] font-extrabold uppercase tracking-tight text-[#ECE7DF] truncate">
+        <div className="px-4 pt-3 pb-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
+          <h2 className="text-[16px] font-extrabold uppercase tracking-tight text-ink truncate">
             {ex.name}
           </h2>
           <button
+            type="button"
             onClick={() => setReplaceOpen(true)}
-            className="flex flex-col items-center text-[#F0A31A] hover:text-[#D99114] text-[10.5px] font-bold shrink-0 cursor-pointer"
+            className="min-h-[44px] px-2 flex flex-col items-center justify-center text-accent hover:text-accent-hover text-[10.5px] font-bold shrink-0 cursor-pointer"
           >
             <ArrowLeftRight className="w-4 h-4" />
             <span>Replace</span>
@@ -396,23 +399,24 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
           {/* Animated Preview Frame + 3-Pill Switcher */}
           <div className="space-y-3">
             {tab === 'Muscle' ? (
-              <div className="w-full h-40 rounded-2xl bg-[#1F2025] border border-[#2A2B31] flex items-center justify-center">
+              <div className="w-full h-40 rounded-2xl bg-elevated border border-border flex items-center justify-center">
                 <div className="scale-75">
                   <MuscleMapSvg muscleScores={muscleScores} view="both" />
                 </div>
               </div>
             ) : (
-              <ExerciseAnimation exerciseName={ex.name} size="lg" dark={false} />
+              <ExerciseAnimation exerciseName={ex.name} size="lg" />
             )}
 
             <div className="flex justify-center">
-              <div className="inline-flex bg-[#1F2025] p-1 rounded-full">
+              <div className="inline-flex bg-elevated p-1 rounded-full">
                 {(['Video', 'Muscle', 'How to do'] as const).map((t) => (
                   <button
                     key={t}
+                    type="button"
                     onClick={() => setTab(t)}
-                    className={`px-4 py-1.5 rounded-full text-[11.5px] font-bold transition-colors cursor-pointer ${
-                      tab === t ? 'bg-[#F0A31A] text-[#0D0E10] shadow-sm' : 'text-[#A39D93]'
+                    className={`min-h-[44px] px-4 py-1.5 rounded-full text-[11.5px] font-bold transition-colors cursor-pointer ${
+                      tab === t ? 'bg-accent text-on-accent shadow-sm' : 'text-muted hover:text-ink'
                     }`}
                   >
                     {t}
@@ -423,33 +427,35 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
           </div>
 
           {/* Sets / Target Stepper */}
-          <div className="flex items-center justify-between py-2 border-y border-[#2A2B31]">
+          <div className="flex items-center justify-between py-2 border-y border-border">
             <div>
-              <div className="text-[12px] font-extrabold uppercase tracking-wider text-[#F0A31A]">
+              <div className="text-[12px] font-extrabold uppercase tracking-wider text-accent">
                 TARGET
               </div>
-              <div className="text-[11px] text-[#A39D93]">
+              <div className="text-[11px] text-muted">
                 {ex.reps} · Rest {ex.rest}
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() =>
                   setSetsAdjust((p) => ({ ...p, [index]: Math.max(1, currentSets - 1) }))
                 }
-                className="w-8 h-8 rounded-full bg-[#1F2025] border border-[#2A2B31] flex items-center justify-center text-[#ECE7DF] cursor-pointer"
+                className="w-11 h-11 rounded-full bg-elevated border border-border flex items-center justify-center text-ink cursor-pointer"
                 aria-label="Decrease sets"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <span className="font-mono-num text-[16px] font-extrabold text-[#ECE7DF] min-w-14 text-center">
+              <span className="font-mono-num text-[16px] font-extrabold text-ink min-w-14 text-center">
                 {currentSets} sets
               </span>
               <button
+                type="button"
                 onClick={() =>
                   setSetsAdjust((p) => ({ ...p, [index]: Math.min(10, currentSets + 1) }))
                 }
-                className="w-8 h-8 rounded-full bg-[#1F2025] border border-[#2A2B31] flex items-center justify-center text-[#ECE7DF] cursor-pointer"
+                className="w-11 h-11 rounded-full bg-elevated border border-border flex items-center justify-center text-ink cursor-pointer"
                 aria-label="Increase sets"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -459,10 +465,10 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
 
           {/* INSTRUCTIONS */}
           <section className="space-y-2">
-            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#F0A31A]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-accent">
               INSTRUCTIONS
             </h3>
-            <div className="space-y-2 text-[13px] text-[#ECE7DF] leading-relaxed">
+            <div className="space-y-2 text-[13px] text-ink leading-relaxed">
               {guide.instructions.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
@@ -471,39 +477,39 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
 
           {/* FOCUS AREA + MUSCLE MAP */}
           <section className="space-y-3">
-            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#F0A31A]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-accent">
               FOCUS AREA
             </h3>
             <div className="flex flex-wrap gap-2">
               {guide.focusAreas.map((fa) => (
                 <span
                   key={fa.label}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F2025] border border-[#2A2B31] text-[12px] font-semibold text-[#ECE7DF]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-elevated border border-border text-[12px] font-semibold text-ink"
                 >
-                  <span className="w-2 h-2 rounded-full bg-[#F0A31A]" />
+                  <span className="w-2 h-2 rounded-full bg-accent" />
                   {fa.label}
                 </span>
               ))}
             </div>
-            <div className="bg-[#1F2025] rounded-2xl border border-[#2A2B31] p-4">
+            <div className="bg-elevated rounded-2xl border border-border p-4">
               <MuscleMapSvg muscleScores={muscleScores} view="both" />
             </div>
           </section>
 
           {/* COMMON MISTAKES */}
           <section className="space-y-2.5">
-            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#F0A31A]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-accent">
               COMMON MISTAKES
             </h3>
             <div className="space-y-3">
               {guide.mistakes.map((m, i) => (
                 <div key={i} className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-[#F0A31A]/12 text-[#F0A31A] text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                  <span className="w-5 h-5 rounded-full bg-accent/12 text-accent text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                     {i + 1}
                   </span>
                   <div>
-                    <div className="text-[13px] font-bold text-[#ECE7DF]">{m.title}</div>
-                    <p className="text-[12px] text-[#A39D93] mt-0.5 leading-relaxed">
+                    <div className="text-[13px] font-bold text-ink">{m.title}</div>
+                    <p className="text-[12px] text-muted mt-0.5 leading-relaxed">
                       {m.detail}
                     </p>
                   </div>
@@ -514,10 +520,10 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
 
           {/* BREATHING TIPS */}
           <section className="space-y-2">
-            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#F0A31A]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-accent">
               BREATHING TIPS
             </h3>
-            <ul className="space-y-1.5 text-[12.5px] text-[#ECE7DF] list-disc pl-4">
+            <ul className="space-y-1.5 text-[12.5px] text-ink list-disc pl-4">
               {guide.breathing.map((b, i) => (
                 <li key={i}>{b}</li>
               ))}
@@ -526,23 +532,25 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
         </div>
 
         {/* Bottom Prev / Index / Next + CLOSE */}
-        <div className="px-4 py-3 border-t border-[#2A2B31] bg-[#16171B] flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="px-4 py-3 border-t border-border bg-surface flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => onChangeIndex(Math.max(0, index - 1))}
               disabled={index === 0}
-              className="w-9 h-9 rounded-full bg-[#1F2025] border border-[#2A2B31] disabled:opacity-35 flex items-center justify-center text-[#ECE7DF] cursor-pointer"
+              className="w-11 h-11 rounded-full bg-elevated border border-border disabled:opacity-35 flex items-center justify-center text-ink cursor-pointer"
               aria-label="Previous exercise"
             >
               <SkipBack className="w-4 h-4" />
             </button>
-            <span className="font-mono-num text-[12px] font-bold text-[#ECE7DF] min-w-10 text-center">
+            <span className="font-mono-num text-[12px] font-bold text-ink min-w-10 text-center">
               {index + 1}/{exercises.length}
             </span>
             <button
+              type="button"
               onClick={() => onChangeIndex(Math.min(exercises.length - 1, index + 1))}
               disabled={index === exercises.length - 1}
-              className="w-9 h-9 rounded-full bg-[#1F2025] border border-[#2A2B31] disabled:opacity-35 flex items-center justify-center text-[#ECE7DF] cursor-pointer"
+              className="w-11 h-11 rounded-full bg-elevated border border-border disabled:opacity-35 flex items-center justify-center text-ink cursor-pointer"
               aria-label="Next exercise"
             >
               <SkipForward className="w-4 h-4" />
@@ -550,8 +558,9 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 py-3 rounded-full bg-[#F0A31A] hover:bg-[#D99114] text-[#0D0E10] font-extrabold text-[14px] tracking-wide cursor-pointer"
+            className="flex-1 min-h-[44px] py-3 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-extrabold text-[14px] tracking-wide cursor-pointer"
           >
             CLOSE
           </button>

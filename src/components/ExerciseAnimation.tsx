@@ -44,31 +44,28 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
   exerciseName,
   size = 'sm',
   paused: externalPaused = false,
-  dark = false,
+  dark = true,
 }) => {
   const [localPaused, setLocalPaused] = useState(false);
   const [slowMo, setSlowMo] = useState(false);
 
   const isPaused = externalPaused || localPaused;
   const type = inferMovementType(exerciseName);
-  const ink = dark ? '#ECE7DF' : '#0D0E10';
-  const accent = '#F0A31A';
-  const limbSecondary = dark ? '#A39D93' : '#A39D93';
-  const floorColor = dark ? 'rgba(255,255,255,0.16)' : '#DCE1EA';
+  const ink = dark ? 'var(--color-ink)' : 'var(--color-canvas)';
+  const accent = 'var(--color-accent)';
+  const limbSecondary = 'var(--color-muted)';
+  const floorColor = dark ? 'rgba(236, 231, 223, 0.16)' : 'rgba(13, 14, 16, 0.2)';
   const playState = isPaused ? 'paused' : 'running';
   const speed = slowMo ? 2 : 1;
 
   return (
     <div
-      onClick={() => {
-        if (size === 'lg') setLocalPaused((p) => !p);
-      }}
       className={`relative shrink-0 flex items-center justify-center overflow-hidden select-none ${
         size === 'lg'
           ? dark
-            ? 'w-full h-48 rounded-2xl bg-[#16171B] border border-[#2A2B31] cursor-pointer'
-            : 'w-full h-48 rounded-2xl bg-[#1F2025] border border-[#2A2B31] cursor-pointer'
-          : 'w-11 h-11 rounded-xl bg-[#1F2025]'
+            ? 'w-full h-48 rounded-2xl bg-surface border border-border'
+            : 'w-full h-48 rounded-2xl bg-elevated border border-border'
+          : 'w-11 h-11 rounded-xl bg-elevated'
       }`}
     >
       {/* Subtle Responsive Controls in Large View */}
@@ -77,44 +74,50 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
           <div className="absolute top-2.5 left-3 flex items-center gap-1.5 z-10">
             <span
               className={`w-2 h-2 rounded-full ${
-                isPaused ? 'bg-amber-400' : 'bg-[#8DAA91] animate-pulse'
+                isPaused ? 'bg-accent' : 'bg-success animate-pulse'
               }`}
             />
-            <span
-              className={`text-[10px] font-bold uppercase tracking-wider ${
-                dark ? 'text-[#A39D93]' : 'text-[#A39D93]'
-              }`}
-            >
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
               {isPaused ? 'Paused' : 'Form Demo'}
             </span>
           </div>
 
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="absolute top-2 right-2.5 flex items-center gap-1.5 z-10"
-          >
+          <div className="absolute top-1 right-1.5 flex items-center gap-1 z-10">
             <button
+              type="button"
               onClick={() => setSlowMo((s) => !s)}
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
+              aria-label={slowMo ? 'Switch to 1x speed' : 'Switch to 0.5x slow motion'}
+              className={`min-h-[44px] px-2.5 rounded-full text-[11px] font-bold flex items-center justify-center transition-colors cursor-pointer ${
                 slowMo
-                  ? 'bg-[#F0A31A] border-[#F0A31A] text-[#0D0E10]'
-                  : dark
-                  ? 'bg-[#1F2025] border-[#2A2B31] text-[#A39D93]'
-                  : 'bg-[#16171B] border-[#2A2B31] text-[#A39D93]'
+                  ? 'text-accent'
+                  : 'text-muted hover:text-ink'
               }`}
             >
-              {slowMo ? '0.5×' : '1×'}
+              <span
+                className={`px-2 py-0.5 rounded-full border ${
+                  slowMo
+                    ? 'bg-accent border-accent text-on-accent'
+                    : dark
+                    ? 'bg-elevated border-border text-muted'
+                    : 'bg-surface border-border text-muted'
+                }`}
+              >
+                {slowMo ? '0.5×' : '1×'}
+              </span>
             </button>
             <button
+              type="button"
               onClick={() => setLocalPaused((p) => !p)}
-              className={`w-6 h-6 rounded-full flex items-center justify-center border cursor-pointer ${
-                dark
-                  ? 'bg-[#1F2025] border-[#2A2B31] text-[#ECE7DF]'
-                  : 'bg-[#16171B] border-[#2A2B31] text-[#ECE7DF]'
-              }`}
+              className="w-11 h-11 rounded-full flex items-center justify-center text-ink cursor-pointer"
               aria-label={isPaused ? 'Play animation' : 'Pause animation'}
             >
-              {isPaused ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3" />}
+              <span
+                className={`w-7 h-7 rounded-full flex items-center justify-center border ${
+                  dark ? 'bg-elevated border-border' : 'bg-surface border-border'
+                }`}
+              >
+                {isPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5" />}
+              </span>
             </button>
           </div>
         </>
