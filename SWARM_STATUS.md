@@ -1,11 +1,11 @@
 # SWARM STATUS
-Last updated: 2026-12-01T12:14:30+05:30
+Last updated: 2026-12-01T12:27:30+05:30
 Current wave: 0
 
 | Role | Branch | Worktree | Status | Gate result | Notes |
 |------|--------|----------|--------|-------------|-------|
-| 0A design   | wave0-design   | D:\sen1\tofu-0a | todo | pending | |
-| 0B store    | wave0-store    | D:\sen1\tofu-0b | todo | pending | |
+| 0A design   | wave0-design   | D:\sen1\tofu-0a | done | pass | `31daa7f`, pushed |
+| 0B store    | wave0-store    | D:\sen1\tofu-0b | done | pass | `53356bd`, pushed |
 | A workout   | wave1-workout  | D:\sen1\tofu-A  | todo | pending | |
 | B record    | wave1-record   | D:\sen1\tofu-B  | todo | pending | |
 | C home      | wave1-home     | D:\sen1\tofu-C  | todo | pending | |
