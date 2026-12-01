@@ -1,8 +1,98 @@
 @import "tailwindcss";
 
+@theme {
+  /* Palette: Obsidian & Warm Gold */
+  --color-canvas: #0D0E10;
+  --color-surface: #16171B;
+  --color-elevated: #1F2025;
+  --color-active: #2A2B31;
+  --color-border: #2A2B31;
+
+  --color-ink: #ECE7DF;
+  --color-muted: #A39D93;
+
+  --color-accent: #F0A31A;
+  --color-accent-hover: #D99114;
+  --color-on-accent: #0D0E10;
+
+  --color-success: #8DAA91;
+  --color-info: #8AA0BD;
+  --color-danger: #EF4444;
+  --color-danger-soft: rgba(239, 68, 68, 0.14);
+  --color-danger-text: #FCA5A5;
+
+  /* Type scale */
+  --text-timer: 3rem;
+  --text-timer--line-height: 1;
+  --text-timer--font-weight: 700;
+
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.25;
+  --text-title--font-weight: 800;
+
+  --text-section: 0.9375rem;
+  --text-section--line-height: 1.35;
+  --text-section--font-weight: 700;
+
+  --text-card: 0.875rem;
+  --text-card--line-height: 1.35;
+  --text-card--font-weight: 700;
+
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.45;
+
+  --text-body-sm: 0.75rem;
+  --text-body-sm--line-height: 1.45;
+
+  --text-micro: 0.65625rem;
+  --text-micro--line-height: 1.2;
+  --text-micro--letter-spacing: 0.05em;
+
+  /* Radii */
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --radius-pill: 9999px;
+
+  /* Spacing */
+  --spacing-page: 1rem;
+  --spacing-section: 1rem;
+  --spacing-card-y: 0.875rem;
+  --spacing-card-x: 1rem;
+}
+
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    color-scheme: dark;
+    background-color: var(--color-elevated);
+    color: var(--color-ink);
+    border-color: var(--color-border);
+  }
+
+  select option {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-accent);
   }
 }
 
