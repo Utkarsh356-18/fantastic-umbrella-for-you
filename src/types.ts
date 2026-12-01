@@ -161,3 +161,146 @@ export interface BleSensor {
   battery: number;
   connected: boolean;
 }
+
+export type UserVisibility = 'Everyone' | 'Followers' | 'Private';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  handle: string;
+  age: number;
+  under18: boolean;
+  city: string;
+  tagline: string;
+  bio: string;
+  visibility: UserVisibility;
+  blockedUserIds: string[];
+  mutedUserIds: string[];
+  mutedSports: string[];
+}
+
+export interface PersonRecord {
+  id: string;
+  name: string;
+  displayName: string;
+  initials: string;
+  handle?: string;
+  role?: string;
+  area: string;
+  sportTag: string;
+  paceBand?: string;
+  vibe?: string;
+  ageBand?: string;
+  gender?: 'woman' | 'man' | 'nonbinary';
+  interests: string[];
+  languages?: string[];
+  availability?: string;
+  verification?: string[];
+  showedUpCount?: number;
+  verifiedCoach?: boolean;
+  online?: boolean;
+  note?: string;
+}
+
+export interface DmMessage {
+  id: string;
+  sender: 'me' | 'them' | 'system';
+  text: string;
+  time: string;
+  read?: boolean;
+  sharedWorkout?: {
+    title: string;
+    meta: string;
+    sport: 'run' | 'strength';
+  };
+}
+
+export interface DmThread {
+  id: string;
+  userId: string;
+  name: string;
+  initials: string;
+  role: string;
+  online: boolean;
+  unread: number;
+  reason?: string;
+  messages: DmMessage[];
+  plannedSession?: {
+    type: string;
+    place: string;
+    time: string;
+    trustedShared: boolean;
+    confirmed: boolean;
+    rated?: boolean;
+  };
+}
+
+export interface SocialSession {
+  id: string;
+  title: string;
+  type: 'Run' | 'Walk' | 'Gym' | 'Cook-along' | 'Coffee' | 'Co-work';
+  hostUserId?: string;
+  hostName: string;
+  place: string;
+  time: string;
+  capacity: number;
+  attendees: number;
+  joined: boolean;
+  womenOnly?: boolean;
+  confirmedShowedUp?: boolean;
+  trustedContactShared?: boolean;
+}
+
+export interface SocialCircle {
+  id: string;
+  name: string;
+  focus: string;
+  cadence: string;
+  membersCount: number;
+  maxMembers: number;
+  weeksLeft: number;
+  joined: boolean;
+}
+
+export interface SocialCommunity {
+  id: string;
+  name: string;
+  category: 'Health' | 'Interests' | 'Local';
+  area: string;
+  membersCount: number;
+  healthScore: number;
+  replyRate: string;
+  joined: boolean;
+  isHealth?: boolean;
+}
+
+export interface SocialClub {
+  id: string;
+  name: string;
+  members: string;
+  joined: boolean;
+}
+
+export interface NutritionTargetSummary {
+  kcal: number;
+  kcalMin: number;
+  kcalMax: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  safetyNotices: string[];
+}
+
+export interface NutritionState {
+  dayType: 'training' | 'rest';
+  manualSessionMinutes: number | null;
+  target: NutritionTargetSummary | null;
+}
+
+export interface GoalProgressEntry {
+  exIdx: number;
+  setIdx: number;
+  totalElapsedS: number;
+  pct: number;
+}
+
