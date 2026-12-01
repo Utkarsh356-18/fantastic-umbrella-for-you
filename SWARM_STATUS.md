@@ -1,6 +1,6 @@
 # SWARM STATUS
-Last updated: 2026-12-01T12:33:00+05:30
-Current wave: 0 (merged, awaiting Gate 1)
+Last updated: 2026-12-01T12:38:40+05:30
+Current wave: 1
 
 | Role | Branch | Worktree | Status | Gate result | Notes |
 |------|--------|----------|--------|-------------|-------|
