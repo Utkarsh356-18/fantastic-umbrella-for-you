@@ -1,6 +1,6 @@
 # SWARM STATUS
-Last updated: 2026-12-01T12:38:40+05:30
-Current wave: 1
+Last updated: 2026-12-01T14:37:30+05:30
+Current wave: 1 (merged, awaiting Gate 3)
 
 | Role | Branch | Worktree | Status | Gate result | Notes |
 |------|--------|----------|--------|-------------|-------|
@@ -16,9 +16,10 @@ Current wave: 1
 | H qa        | (read-only)    | main            | todo | pending | |
 
 ## Open requests between roles
-- **Wave 1 (C, D, E, F) -> Wave 2 (`src/App.tsx`):** Pass `stateMode={stateMode}` and `onRetryState={() => setStateMode('normal')}` to `<HomeScreen>`, `<DiscoverScreen>`, `<DmScreen>`, `<NutritionScreen>`, `<ProfileScreen>`, and `<AnalyticsScreen>`, and pass `onOpenAnalytics={() => navigateTo('ANALYTICS_SCREEN')}` to `<ProfileScreen>`.
+(none — Wave 1 `App.tsx` requests for `stateMode`, `onRetryState`, and `onOpenAnalytics` wired during Wave 1 merge integration)
 
 ## Decisions log
 - 2026-12-01T12:14:30+05:30: Repo root is `D:\sen1\tofu`. Worktrees are siblings (`D:\sen1\tofu-0a`, `D:\sen1\tofu-0b`, etc.).
 - 2026-12-01T12:14:30+05:30: Chosen execution mode: Mode A (Parallel via subagents) for Wave 0 and Wave 1, Mode B / sequential for Wave 2.
 - 2026-12-01T12:31:45+05:30: Note on `merge.ps1`: Vite emits a >500kB chunk warning to stderr during `npm run build`, which triggers `NativeCommandError` under `$ErrorActionPreference = "Stop"` in `merge.ps1`. Verified `tsc -b`, `npm run build` (exit 0), and `./scripts/verify.ps1 -Wave 0` directly, then tagged `wave0-done` and pushed `main`.
+- 2026-12-01T14:37:30+05:30: Split `KinetaContext.tsx` (into `initialState.ts`, `reducer.ts`, `KinetaContext.tsx`) and `App.tsx` (into `PrototypeInspector.tsx`, `AppShellChrome.tsx`, `AppScreenRouter.tsx`, `activityFactory.ts`, `App.tsx`) so every UI file is <= 600 lines and `./scripts/verify.ps1 -Wave 1` passes 10/10 checks on `main`.
