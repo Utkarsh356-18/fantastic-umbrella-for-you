@@ -58,10 +58,11 @@ test('record workout syncs Profile heatmap, Analytics Week, Fuel minutes, and Ho
   // 5. Assert Fuel session minutes updated (15m for <15m newly recorded session)
   await page.getByRole('button', { name: 'Nutrition', exact: true }).click();
   const skipOnboarding = page.getByRole('button', { name: /Skip to Today/i });
+  await skipOnboarding.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
   if (await skipOnboarding.isVisible().catch(() => false)) {
     await skipOnboarding.click();
   }
-  await expect(page.getByText('15m')).toBeVisible();
+  await expect(page.getByText('15m', { exact: true })).toBeVisible();
 
   // 6. Assert Home Today strip updated
   await page.getByRole('button', { name: 'Home', exact: true }).click();
