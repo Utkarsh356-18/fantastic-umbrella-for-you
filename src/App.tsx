@@ -319,8 +319,8 @@ function AppShell() {
   const s11Activity = pendingStrengthDraft ?? (pendingPlayerSession ? playerPreviewActivity : activeActivity);
 
   return (
-    <div className="min-h-screen w-full bg-canvas flex flex-col lg:flex-row items-center justify-center gap-5 p-3 sm:p-6">
-      <div className="relative w-full max-w-[390px] h-[820px] max-h-[94vh] bg-surface rounded-[42px] shadow-[0_24px_60px_rgba(15,20,25,0.18)] border-[8px] border-border flex flex-col overflow-hidden shrink-0">
+    <div className="min-h-screen w-full bg-canvas flex flex-col lg:flex-row items-center justify-center gap-5 p-0 min-[430px]:p-3 sm:p-6">
+      <div className="relative w-full h-screen rounded-none border-0 min-[430px]:max-w-[390px] min-[430px]:h-[820px] min-[430px]:max-h-[94vh] min-[430px]:rounded-[42px] min-[430px]:shadow-[0_24px_60px_rgba(15,20,25,0.18)] min-[430px]:border-[8px] min-[430px]:border-border bg-surface flex flex-col overflow-hidden shrink-0">
         {screen !== 'WORKOUT_PLAYER' && <StatusBar clockStr={clockStr} offline={offline} />}
 
         <div className="relative flex-1 overflow-hidden">
