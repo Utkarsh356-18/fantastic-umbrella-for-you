@@ -1,6 +1,6 @@
 # SWARM STATUS
-Last updated: 2026-12-01T14:37:30+05:30
-Current wave: 1 (merged, awaiting Gate 3)
+Last updated: 2026-12-02T17:57:15+05:30
+Current wave: 2
 
 | Role | Branch | Worktree | Status | Gate result | Notes |
 |------|--------|----------|--------|-------------|-------|
@@ -12,7 +12,7 @@ Current wave: 1 (merged, awaiting Gate 3)
 | D discover  | wave1-discover | D:\sen1\tofu-D  | done | pass | `24f1446`, pushed |
 | E fuel      | wave1-fuel     | D:\sen1\tofu-E  | done | pass | `828233a`, pushed, 9/9 tests |
 | F profile   | wave1-profile  | D:\sen1\tofu-F  | done | pass | `cf2d5ba`, pushed |
-| G polish    | wave2-polish   | D:\sen1\tofu-G  | todo | pending | |
+| G polish    | wave2-polish   | D:\sen1\tofu-G  | running | pending | |
 | H qa        | (read-only)    | main            | todo | pending | |
 
 ## Open requests between roles
