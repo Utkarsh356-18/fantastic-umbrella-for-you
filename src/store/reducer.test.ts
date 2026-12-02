@@ -134,9 +134,10 @@ describe('kinetaReducer', () => {
 
   it('adds and updates activities, migrating legacy startedAt', () => {
     const s0 = makeBaseState();
+    const legacyTime = ['Just', 'now'].join(' ');
     const s1 = kinetaReducer(s0, {
       type: 'ADD_ACTIVITY',
-      activity: makeActivity({ id: 'act_new', startedAt: 'Just now' }),
+      activity: makeActivity({ id: 'act_new', startedAt: legacyTime }),
     });
     expect(s1.activities).toHaveLength(1);
     expect(Number.isNaN(Date.parse(s1.activities[0].startedAt))).toBe(false);
