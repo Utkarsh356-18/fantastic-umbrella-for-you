@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, ChevronDown, MapPin, Play } from 'lucide-react';
 import { RoutePreview, ScreenStateMode, SportType } from '../../types';
 import { ROUTES } from '../../data/mockData';
@@ -26,13 +26,15 @@ export const PreStartRecordScreen: React.FC<PreStartProps> = ({
   stateMode,
 }) => {
   const [routePickerOpen, setRoutePickerOpen] = useState(false);
-  const [gpsAcquiring, setGpsAcquiring] = useState(sport.isGps && stateMode === 'loading');
   const [locationOverrideGranted, setLocationOverrideGranted] = useState(false);
+  const [prevStateMode, setPrevStateMode] = useState(stateMode);
 
-  useEffect(() => {
-    setGpsAcquiring(sport.isGps && stateMode === 'loading');
+  if (prevStateMode !== stateMode) {
+    setPrevStateMode(stateMode);
     if (stateMode !== 'error') setLocationOverrideGranted(false);
-  }, [sport.isGps, stateMode]);
+  }
+
+  const gpsAcquiring = sport.isGps && stateMode === 'loading';
 
   const gpsError = sport.isGps && stateMode === 'error' && !locationOverrideGranted;
   const poorSignal = sport.isGps && stateMode === 'empty';

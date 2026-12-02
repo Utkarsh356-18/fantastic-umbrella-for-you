@@ -35,7 +35,10 @@ export function useHomeFeed(activities: LoggedActivity[], searchQuery: string) {
             authorInitials: user.name.slice(0, 1).toUpperCase() || 'Y',
             isOwn: true,
             timeLabel: 'Today',
-            timestampMs: new Date(ownLatest.startedAt).getTime() || Date.now(),
+            timestampMs: (() => {
+              const ms = new Date(ownLatest.startedAt).getTime();
+              return Number.isFinite(ms) ? ms : 0;
+            })(),
             privacy: ownLatest.privacy,
             kind: 'activity',
             sport: ownLatest.sportId === 'strength' ? 'Weight Training' : 'Run',

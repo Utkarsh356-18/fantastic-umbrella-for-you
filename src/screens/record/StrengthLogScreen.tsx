@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+
+let nextLibId = 1;
 import {
   ArrowLeft,
   Camera,
@@ -66,13 +68,16 @@ export const StrengthLogScreen: React.FC<StrengthLogProps> = ({
   );
   const [parsedDraft, setParsedDraft] = useState<ActivityExercise[] | null>(null);
 
+  const [prevActivityId, setPrevActivityId] = useState(activity.id);
+
   // Key local state by activity.id so switching activities resets draft cleanly
-  useEffect(() => {
+  if (prevActivityId !== activity.id) {
+    setPrevActivityId(activity.id);
     setExercises(activity.exercises ?? []);
     setExpandedId(activity.exercises?.[0]?.id ?? null);
     setDirty(false);
     setDiscardDialogOpen(false);
-  }, [activity.id, activity.exercises]);
+  }
 
   const totals = computeStrengthTotals(exercises, unit);
 
@@ -85,13 +90,14 @@ export const StrengthLogScreen: React.FC<StrengthLogProps> = ({
   };
 
   const addExerciseFromLib = (def: ExerciseDefinition) => {
+    const uid = nextLibId++;
     const newEx: ActivityExercise = {
-      id: `ae_${Date.now()}`,
+      id: `ae_${uid}`,
       exerciseId: def.id,
       name: def.name,
       muscles: def.muscles,
       sets: [
-        { id: `set_${Date.now()}_1`, reps: 10, weightKg: def.isTimed ? null : 40, rpe: 7 },
+        { id: `set_${uid}_1`, reps: 10, weightKg: def.isTimed ? null : 40, rpe: 7 },
       ],
     };
     setExercises((prev) => [...prev, newEx]);

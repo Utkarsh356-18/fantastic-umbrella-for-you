@@ -40,7 +40,7 @@ export const ProfileScreen: React.FC<{
 
   const { toast, showToast, dismissToast } = useToast();
 
-  const now = useMemo(() => new Date(), [activities]);
+  const now = useMemo(() => new Date(), []);
   const weekSessionsCount = useMemo(
     () => sessionsThisWeek(activities, now).length,
     [activities, now]

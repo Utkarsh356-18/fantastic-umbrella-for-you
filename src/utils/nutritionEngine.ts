@@ -206,7 +206,6 @@ export function buildDayPlan(
   const totalFat = slots.reduce((s, x) => s + x.scaledFat, 0);
 
   const kcalGapPct = Math.abs(totalKcal - target.kcal) / Math.max(1, target.kcal);
-  const proteinGapPct = Math.abs(totalProtein - target.proteinG) / Math.max(1, target.proteinG);
   const matchPct = Math.max(0, Math.min(100, Math.round(100 - kcalGapPct * 100)));
 
   let qualityNote: string | null = null;

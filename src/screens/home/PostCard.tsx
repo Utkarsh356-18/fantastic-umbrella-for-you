@@ -85,21 +85,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [playing, setPlaying] = useState<boolean>(false);
   const [videoMuted, setVideoMuted] = useState(true);
   const [loopCount, setLoopCount] = useState(0);
+  const [prevDataSaver, setPrevDataSaver] = useState(dataSaver);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Stop playback if dataSaver is turned on
-  useEffect(() => {
+  if (prevDataSaver !== dataSaver) {
+    setPrevDataSaver(dataSaver);
     if (dataSaver && playing) {
       setPlaying(false);
+      setLoopCount(0);
     }
-  }, [dataSaver, playing]);
+  }
 
   // Simulate 3-loop auto-stop for preview playback (when no external video stream is attached)
   useEffect(() => {
-    if (!playing) {
-      setLoopCount(0);
-      return;
-    }
+    if (!playing) return;
     const timer = window.setInterval(() => {
       setLoopCount((c) => {
         if (c + 1 >= 3) {
@@ -355,7 +354,10 @@ export const PostCard: React.FC<PostCardProps> = ({
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => setPlaying((p) => !p)}
+              onClick={() => {
+                setPlaying((p) => !p);
+                setLoopCount(0);
+              }}
               className="min-h-[44px] px-3 rounded-xl bg-accent text-on-accent text-body-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               {playing ? (

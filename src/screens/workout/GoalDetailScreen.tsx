@@ -42,13 +42,18 @@ export const GoalDetailScreen: React.FC<GoalDetailScreenProps> = ({
   const [showStickyStart, setShowStickyStart] = useState(false);
   const [inspectIdx, setInspectIdx] = useState<number | null>(null);
   const [replaceIdx, setReplaceIdx] = useState<number | null>(null);
+  const [prevGoalId, setPrevGoalId] = useState(goal.id);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const topStartRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
+  if (prevGoalId !== goal.id) {
+    setPrevGoalId(goal.id);
     setInspectIdx(null);
     setReplaceIdx(null);
     setShowStickyStart(false);
+  }
+
+  useEffect(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
