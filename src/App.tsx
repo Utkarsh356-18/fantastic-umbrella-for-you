@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BleSensor,
   BottomTab,
@@ -18,7 +18,12 @@ import {
   ROUTES,
   SPORTS,
 } from './data/mockData';
-import { FocusSheet, SportSelectorSheet } from './screens/WorkoutHomeAndHub';
+const FocusSheet = lazy(() =>
+  import('./screens/WorkoutHomeAndHub').then((m) => ({ default: m.FocusSheet }))
+);
+const SportSelectorSheet = lazy(() =>
+  import('./screens/WorkoutHomeAndHub').then((m) => ({ default: m.SportSelectorSheet }))
+);
 import { GoalCardItem } from './components/StrengthSwipeDeck';
 import { PrototypeInspector } from './components/PrototypeInspector';
 import {
@@ -397,27 +402,31 @@ function AppShell() {
           />
 
           {sportSheetOpen && (
-            <SportSelectorSheet
-              selectedSportId={selectedSport.id}
-              onSelect={(s) => {
-                setSelectedSport(s);
-                setSportSheetOpen(false);
-              }}
-              onClose={() => setSportSheetOpen(false)}
-              stateMode={stateMode}
-            />
+            <Suspense fallback={null}>
+              <SportSelectorSheet
+                selectedSportId={selectedSport.id}
+                onSelect={(s) => {
+                  setSelectedSport(s);
+                  setSportSheetOpen(false);
+                }}
+                onClose={() => setSportSheetOpen(false)}
+                stateMode={stateMode}
+              />
+            </Suspense>
           )}
 
           {focusSheetOpen && (
-            <FocusSheet
-              focus={focus}
-              onSave={(next) => {
-                setFocus(next);
-                setFocusSheetOpen(false);
-              }}
-              onClose={() => setFocusSheetOpen(false)}
-              under18={under18}
-            />
+            <Suspense fallback={null}>
+              <FocusSheet
+                focus={focus}
+                onSave={(next) => {
+                  setFocus(next);
+                  setFocusSheetOpen(false);
+                }}
+                onClose={() => setFocusSheetOpen(false)}
+                under18={under18}
+              />
+            </Suspense>
           )}
 
           {crashModalOpen && (
