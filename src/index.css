@@ -177,3 +177,19 @@
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gps-halo,
+  .animate-pulse,
+  [style*="anim-"] {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
