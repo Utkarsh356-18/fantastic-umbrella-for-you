@@ -105,10 +105,10 @@ export const GoalDetailScreen: React.FC<GoalDetailScreenProps> = ({
 
   const bannerSrc =
     goal.sectionLabel === 'Yoga'
-      ? '/banners/yoga.jpg'
+      ? '/banners/yoga.webp'
       : goal.sectionLabel === 'Weight Training'
-      ? '/banners/weight-training.jpg'
-      : '/banners/home-workout.jpg';
+      ? '/banners/weight-training.webp'
+      : '/banners/home-workout.webp';
 
   return (
     <div className="relative flex flex-col h-full bg-surface overflow-hidden">
