@@ -42,13 +42,18 @@ export const GoalDetailScreen: React.FC<GoalDetailScreenProps> = ({
   const [showStickyStart, setShowStickyStart] = useState(false);
   const [inspectIdx, setInspectIdx] = useState<number | null>(null);
   const [replaceIdx, setReplaceIdx] = useState<number | null>(null);
+  const [prevGoalId, setPrevGoalId] = useState(goal.id);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const topStartRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
+  if (prevGoalId !== goal.id) {
+    setPrevGoalId(goal.id);
     setInspectIdx(null);
     setReplaceIdx(null);
     setShowStickyStart(false);
+  }
+
+  useEffect(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -100,10 +105,10 @@ export const GoalDetailScreen: React.FC<GoalDetailScreenProps> = ({
 
   const bannerSrc =
     goal.sectionLabel === 'Yoga'
-      ? '/banners/yoga.jpg'
+      ? '/banners/yoga.webp'
       : goal.sectionLabel === 'Weight Training'
-      ? '/banners/weight-training.jpg'
-      : '/banners/home-workout.jpg';
+      ? '/banners/weight-training.webp'
+      : '/banners/home-workout.webp';
 
   return (
     <div className="relative flex flex-col h-full bg-surface overflow-hidden">

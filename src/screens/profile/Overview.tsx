@@ -11,7 +11,7 @@ export const ProfileOverview: React.FC<{
   goalPaused: boolean;
   onPlanGoal: () => void;
 }> = ({ activities, goalKm, goalPaused, onPlanGoal }) => {
-  const now = useMemo(() => new Date(), [activities]);
+  const now = useMemo(() => new Date(), []);
   const weekSessions = useMemo(
     () => sessionsThisWeek(activities, now),
     [activities, now]

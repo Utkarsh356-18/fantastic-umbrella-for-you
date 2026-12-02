@@ -72,7 +72,7 @@ export function parseStrengthImportText(raw: string): ActivityExercise[] {
 
   return lines.map((line, idx) => {
     // Match optional sets x reps, exercise name, optional weight
-    const match = line.match(/^(\d+)\s*[x×]\s*(\d+)\s+([a-zA-Z\s\-]+?)(?:\s+(\d+(?:\.\d+)?))?$/i);
+    const match = line.match(/^(\d+)\s*[x×]\s*(\d+)\s+([a-zA-Z\s-]+?)(?:\s+(\d+(?:\.\d+)?))?$/i);
     let setsCount = 3;
     let reps = 10;
     let query = line;

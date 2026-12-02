@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { BottomSheet, Button } from '../../components/ui';
 import { useUser } from '../../store';
 
@@ -12,15 +12,17 @@ export const EditProfileSheet: React.FC<{
   const [tagline, setTagline] = useState(user.tagline);
   const [bio, setBio] = useState(user.bio);
   const [city, setCity] = useState(user.city);
+  const [wasOpen, setWasOpen] = useState(open);
 
-  useEffect(() => {
-    if (open) {
-      setName(user.name);
-      setTagline(user.tagline);
-      setBio(user.bio);
-      setCity(user.city);
-    }
-  }, [open, user]);
+  if (open && !wasOpen) {
+    setWasOpen(true);
+    setName(user.name);
+    setTagline(user.tagline);
+    setBio(user.bio);
+    setCity(user.city);
+  } else if (!open && wasOpen) {
+    setWasOpen(false);
+  }
 
   const handleSave = () => {
     updateUser({

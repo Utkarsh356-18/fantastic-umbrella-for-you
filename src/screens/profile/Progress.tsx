@@ -30,7 +30,7 @@ export const ProfileProgress: React.FC<{
   onToggleRestWeek,
   onViewAnalytics,
 }) => {
-  const now = useMemo(() => new Date(), [activities]);
+  const now = useMemo(() => new Date(), []);
   const weekBars = useMemo(() => weeklyMinutes(activities, now), [activities, now]);
   const weekSessions = useMemo(
     () => sessionsThisWeek(activities, now),

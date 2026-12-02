@@ -14,7 +14,7 @@ export const ProfileActivities: React.FC<{
 }> = ({ activities, onOpenActivity }) => {
   const [actQuery, setActQuery] = useState('');
   const [sportFilter, setSportFilter] = useState<string>('All');
-  const now = useMemo(() => new Date(), [activities]);
+  const now = useMemo(() => new Date(), []);
 
   const filteredActivities = useMemo(
     () =>

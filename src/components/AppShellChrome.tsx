@@ -77,9 +77,9 @@ export const StatusBar: React.FC<{ clockStr: string; offline: boolean }> = ({
   clockStr,
   offline,
 }) => (
-  <div className="h-11 bg-surface px-6 flex items-center justify-between shrink-0 select-none z-20 border-b border-border">
+  <div className="h-9 min-[430px]:h-11 bg-surface px-4 min-[430px]:px-6 flex items-center justify-between shrink-0 select-none z-20 border-b border-border">
     <span className="text-[12px] font-bold tabular-nums text-ink">{clockStr}</span>
-    <div className="w-24 h-6 bg-canvas border border-border rounded-full" />
+    <div className="hidden min-[430px]:block w-24 h-6 bg-canvas border border-border rounded-full" />
     <div className="flex items-center gap-1.5 text-[11px] font-bold text-ink">
       {offline ? (
         <WifiOff className="w-3.5 h-3.5 text-accent" />

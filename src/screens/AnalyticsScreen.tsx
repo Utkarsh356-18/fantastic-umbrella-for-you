@@ -48,7 +48,7 @@ export const AnalyticsScreen: React.FC<{
 }) => {
   const [period, setPeriod] = useState<AnalyticsPeriod>('Week');
 
-  const now = useMemo(() => new Date(), [activities]);
+  const now = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => toLocalDayKey(now), [now]);
 
   const filtered = useMemo(() => {

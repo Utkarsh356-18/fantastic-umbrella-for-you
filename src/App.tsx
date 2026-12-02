@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BleSensor,
   BottomTab,
@@ -18,7 +18,12 @@ import {
   ROUTES,
   SPORTS,
 } from './data/mockData';
-import { FocusSheet, SportSelectorSheet } from './screens/WorkoutHomeAndHub';
+const FocusSheet = lazy(() =>
+  import('./screens/WorkoutHomeAndHub').then((m) => ({ default: m.FocusSheet }))
+);
+const SportSelectorSheet = lazy(() =>
+  import('./screens/WorkoutHomeAndHub').then((m) => ({ default: m.SportSelectorSheet }))
+);
 import { GoalCardItem } from './components/StrengthSwipeDeck';
 import { PrototypeInspector } from './components/PrototypeInspector';
 import {
@@ -314,8 +319,8 @@ function AppShell() {
   const s11Activity = pendingStrengthDraft ?? (pendingPlayerSession ? playerPreviewActivity : activeActivity);
 
   return (
-    <div className="min-h-screen w-full bg-canvas flex flex-col lg:flex-row items-center justify-center gap-5 p-3 sm:p-6">
-      <div className="relative w-full max-w-[390px] h-[820px] max-h-[94vh] bg-surface rounded-[42px] shadow-[0_24px_60px_rgba(15,20,25,0.18)] border-[8px] border-border flex flex-col overflow-hidden shrink-0">
+    <div className="min-h-screen w-full bg-canvas flex flex-col lg:flex-row items-center justify-center gap-5 p-0 min-[430px]:p-3 sm:p-6">
+      <div className="relative w-full h-screen rounded-none border-0 min-[430px]:max-w-[390px] min-[430px]:h-[820px] min-[430px]:max-h-[94vh] min-[430px]:rounded-[42px] min-[430px]:shadow-[0_24px_60px_rgba(15,20,25,0.18)] min-[430px]:border-[8px] min-[430px]:border-border bg-surface flex flex-col overflow-hidden shrink-0">
         {screen !== 'WORKOUT_PLAYER' && <StatusBar clockStr={clockStr} offline={offline} />}
 
         <div className="relative flex-1 overflow-hidden">
@@ -397,27 +402,31 @@ function AppShell() {
           />
 
           {sportSheetOpen && (
-            <SportSelectorSheet
-              selectedSportId={selectedSport.id}
-              onSelect={(s) => {
-                setSelectedSport(s);
-                setSportSheetOpen(false);
-              }}
-              onClose={() => setSportSheetOpen(false)}
-              stateMode={stateMode}
-            />
+            <Suspense fallback={null}>
+              <SportSelectorSheet
+                selectedSportId={selectedSport.id}
+                onSelect={(s) => {
+                  setSelectedSport(s);
+                  setSportSheetOpen(false);
+                }}
+                onClose={() => setSportSheetOpen(false)}
+                stateMode={stateMode}
+              />
+            </Suspense>
           )}
 
           {focusSheetOpen && (
-            <FocusSheet
-              focus={focus}
-              onSave={(next) => {
-                setFocus(next);
-                setFocusSheetOpen(false);
-              }}
-              onClose={() => setFocusSheetOpen(false)}
-              under18={under18}
-            />
+            <Suspense fallback={null}>
+              <FocusSheet
+                focus={focus}
+                onSave={(next) => {
+                  setFocus(next);
+                  setFocusSheetOpen(false);
+                }}
+                onClose={() => setFocusSheetOpen(false)}
+                under18={under18}
+              />
+            </Suspense>
           )}
 
           {crashModalOpen && (

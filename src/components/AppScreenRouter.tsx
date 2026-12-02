@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   ActivityExercise,
   BleSensor,
@@ -16,10 +16,6 @@ import {
 } from '../types';
 import { SPORTS } from '../data/mockData';
 import {
-  WorkoutDetailScreen,
-  WorkoutHomeScreen,
-} from '../screens/WorkoutHomeAndHub';
-import {
   PreStartRecordScreen,
   SavedSuccessScreen,
 } from '../screens/RecordFlowScreens';
@@ -29,14 +25,45 @@ import {
   StrengthLogScreen,
   WorkoutPlayerScreen,
 } from '../screens/StrengthAndShareScreens';
-import { HomeScreen } from '../screens/HomeScreen';
-import { DiscoverScreen } from '../screens/DiscoverScreen';
-import { NutritionScreen } from '../screens/NutritionScreen';
-import { ProfileScreen } from '../screens/ProfileScreen';
 import { DmScreen } from '../screens/DmScreen';
 import { AnalyticsScreen } from '../screens/AnalyticsScreen';
 import { GoalCardItem, GoalDetailScreen } from './StrengthSwipeDeck';
 import { LiveRecordSlot, SaveActivitySlot } from './AppShellChrome';
+
+const HomeScreen = lazy(() =>
+  import('../screens/HomeScreen').then((m) => ({ default: m.HomeScreen }))
+);
+const DiscoverScreen = lazy(() =>
+  import('../screens/DiscoverScreen').then((m) => ({ default: m.DiscoverScreen }))
+);
+const WorkoutHomeScreen = lazy(() =>
+  import('../screens/WorkoutHomeAndHub').then((m) => ({ default: m.WorkoutHomeScreen }))
+);
+const WorkoutDetailScreen = lazy(() =>
+  import('../screens/WorkoutHomeAndHub').then((m) => ({ default: m.WorkoutDetailScreen }))
+);
+const NutritionScreen = lazy(() =>
+  import('../screens/NutritionScreen').then((m) => ({ default: m.NutritionScreen }))
+);
+const ProfileScreen = lazy(() =>
+  import('../screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
+
+const TabSkeleton: React.FC = () => (
+  <div
+    className="flex flex-col h-full bg-canvas text-ink p-4 gap-4 animate-pulse"
+    aria-busy="true"
+    aria-label="Loading screen"
+  >
+    <div className="flex items-center justify-between">
+      <div className="h-6 w-28 rounded-lg bg-elevated" />
+      <div className="h-9 w-20 rounded-full bg-elevated" />
+    </div>
+    <div className="h-28 rounded-2xl bg-surface border border-border" />
+    <div className="h-44 rounded-2xl bg-surface border border-border" />
+    <div className="h-36 rounded-2xl bg-surface border border-border" />
+  </div>
+);
 
 export interface PendingPlayerSession {
   title: string;
@@ -117,7 +144,8 @@ export interface AppScreenRouterProps {
 export const AppScreenRouter: React.FC<AppScreenRouterProps> = (p) => {
   const mappedStateMode = p.stateMode === 'normal' ? 'default' : p.stateMode;
 
-  switch (p.screen) {
+  const renderScreen = () => {
+    switch (p.screen) {
     case 'HOME_TAB':
       return (
         <HomeScreen
@@ -423,5 +451,8 @@ export const AppScreenRouter: React.FC<AppScreenRouterProps> = (p) => {
       );
     default:
       return null;
-  }
+    }
+  };
+
+  return <Suspense fallback={<TabSkeleton />}>{renderScreen()}</Suspense>;
 };
